@@ -1,0 +1,131 @@
+#include "mqtt_handler.h"
+#include "config.h"
+#include "sensors_actuators.h"
+#include "root_ca.h"
+#include <WiFi.h>
+#include <WiFiClientSecure.h>
+#include <PubSubClient.h>
+#include <ArduinoJson.h>
+
+#if __has_include("secrets.h")
+  #include "secrets.h"
+#else
+  #include "secrets.example.h"
+#endif
+
+static WiFiClientSecure netClient;
+static PubSubClient mqtt(netClient);
+
+void publishAck(const char* status, const char* msg) {
+  if (!mqtt.connected()) return;
+  StaticJsonDocument<256> doc;
+  doc["device"] = MQTT_CLIENT_ID;
+  doc["status"] = status;
+  doc["msg"] = msg;
+  doc["security_alarm"] = sysState.securityAlarm;
+  char buf[256];
+  size_t n = serializeJson(doc, buf);
+  mqtt.publish("smartpoultry/ack", buf, n);
+}
+
+static void mqttCallback(char* topic, byte* payload, unsigned int length) {
+  StaticJsonDocument<512> doc;
+  DeserializationError err = deserializeJson(doc, payload, length);
+  if (err) {
+    publishAck("error", "Invalid JSON");
+    return;
+  }
+
+  const char* token = doc["token"] | "";
+  if (strcmp(token, DEVICE_AUTH_TOKEN) != 0) {
+    sysState.securityAlarm = true;
+    applyOutputs();
+    publishAck("unauthorized", "Invalid device auth token! Tampering detected.");
+    return;
+  }
+
+  sysState.securityAlarm = false;
+
+  if (doc.containsKey("mode")) {
+    String m = doc["mode"].as<String>();
+    sysState.mode = (m == "MANUAL") ? Mode::MANUAL : Mode::AUTO;
+  }
+
+  if (sysState.mode == Mode::MANUAL) {
+    if (doc.containsKey("fan")) sysState.fanState = doc["fan"];
+    if (doc.containsKey("heater")) sysState.heaterState = doc["heater"];
+    if (doc.containsKey("pump")) {
+      sysState.pumpState = doc["pump"];
+      if (sysState.pumpState) {
+        sysState.pumpFault = false;
+        sysState.pumpStartMs = millis();
+      }
+    }
+    if (doc.containsKey("light")) sysState.lightState = doc["light"];
+    if (doc.containsKey("servo")) sysState.servoOpen = doc["servo"];
+  } else {
+    if (doc.containsKey("servo")) sysState.servoOpen = doc["servo"];
+  }
+
+  if (doc.containsKey("fan_on_c")) thresholds.fanOnC = doc["fan_on_c"];
+  if (doc.containsKey("heater_on_c")) thresholds.heaterOnC = doc["heater_on_c"];
+  if (doc.containsKey("air_vent_on")) thresholds.airVentOn = doc["air_vent_on"];
+  if (doc.containsKey("water_min_pct")) thresholds.waterRequirePct = doc["water_min_pct"];
+
+  applyOutputs();
+  publishAck("ok", "Command applied");
+}
+
+void initMQTT() {
+  netClient.setCACert(ROOT_CA);
+  mqtt.setServer(MQTT_BROKER, MQTT_PORT);
+  mqtt.setCallback(mqttCallback);
+}
+
+void connectMQTT() {
+  if (WiFi.status() != WL_CONNECTED || mqtt.connected()) return;
+
+  Serial.print("[MQTT] Connecting to HiveMQ Cloud...");
+  if (mqtt.connect(MQTT_CLIENT_ID, MQTT_USER, MQTT_PASS)) {
+    Serial.println("Connected!");
+    mqtt.subscribe("smartpoultry/command");
+    publishAck("online", "ESP32 connected");
+  } else {
+    Serial.print("Failed rc=");
+    Serial.println(mqtt.state());
+  }
+}
+
+void handleMQTTLoop() {
+  if (mqtt.connected()) {
+    mqtt.loop();
+  }
+}
+
+bool isMQTTConnected() {
+  return mqtt.connected();
+}
+
+void publishTelemetry() {
+  if (!mqtt.connected()) return;
+  StaticJsonDocument<384> doc;
+  doc["seq"] = ++sysState.seqCounter;
+  doc["t"] = roundf(sysState.temperature * 10) / 10.0f;
+  doc["h"] = roundf(sysState.humidity * 10) / 10.0f;
+  doc["lux"] = roundf(sysState.lightLux * 10) / 10.0f;
+  doc["w"] = sysState.waterPct;
+  doc["air"] = sysState.airRaw;
+  doc["pir"] = sysState.motionDetected ? 1 : 0;
+  doc["mode"] = (sysState.mode == Mode::AUTO) ? "AUTO" : "MANUAL";
+  doc["fan"] = sysState.fanState ? 1 : 0;
+  doc["heat"] = sysState.heaterState ? 1 : 0;
+  doc["pump"] = sysState.pumpState ? 1 : 0;
+  doc["light"] = sysState.lightState ? 1 : 0;
+  doc["servo"] = sysState.servoOpen ? 1 : 0;
+  doc["alarm"] = (sysState.securityAlarm || sysState.pumpFault) ? 1 : 0;
+  doc["rssi"] = WiFi.RSSI();
+
+  char buf[384];
+  size_t n = serializeJson(doc, buf);
+  mqtt.publish("smartpoultry/telemetry", buf, n);
+}
