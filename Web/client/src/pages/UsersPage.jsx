@@ -41,16 +41,16 @@ export default function UsersPage() {
 
   return (
     <div className="space-y-6">
-      <h2 className="text-xl font-bold text-white">Quản lý Tài khoản & Nhật ký Hoạt động</h2>
+      <h2 className="text-xl font-bold text-slate-900">Quản lý Tài khoản & Nhật ký Hoạt động</h2>
 
-      <form onSubmit={createUser} className="bg-slate-900 border border-slate-800 rounded-xl p-5 space-y-4">
-        <h3 className="font-semibold text-white flex items-center gap-2"><Plus size={18} /> Thêm tài khoản mới</h3>
+      <form onSubmit={createUser} className="bg-white border border-slate-200 rounded-xl p-5 space-y-4 shadow-sm">
+        <h3 className="font-semibold text-slate-900 flex items-center gap-2"><Plus size={18} /> Thêm tài khoản mới</h3>
         <div className="grid grid-cols-1 md:grid-cols-5 gap-3">
-          <input required placeholder="Username" value={form.username} onChange={(e) => setForm({ ...form, username: e.target.value })} className="bg-slate-950 border border-slate-800 rounded-lg px-3 py-2 text-sm text-white" />
-          <input required type="email" placeholder="Email" value={form.email} onChange={(e) => setForm({ ...form, email: e.target.value })} className="bg-slate-950 border border-slate-800 rounded-lg px-3 py-2 text-sm text-white" />
-          <input required placeholder="Họ tên" value={form.full_name} onChange={(e) => setForm({ ...form, full_name: e.target.value })} className="bg-slate-950 border border-slate-800 rounded-lg px-3 py-2 text-sm text-white" />
-          <input required type="password" placeholder="Mật khẩu" value={form.password} onChange={(e) => setForm({ ...form, password: e.target.value })} className="bg-slate-950 border border-slate-800 rounded-lg px-3 py-2 text-sm text-white" />
-          <select value={form.role} onChange={(e) => setForm({ ...form, role: e.target.value })} className="bg-slate-950 border border-slate-800 rounded-lg px-3 py-2 text-sm text-white">
+          <input required placeholder="Username" value={form.username} onChange={(e) => setForm({ ...form, username: e.target.value })} className="bg-slate-50 border border-slate-300 rounded-lg px-3 py-2 text-sm text-slate-900" />
+          <input required type="email" placeholder="Email" value={form.email} onChange={(e) => setForm({ ...form, email: e.target.value })} className="bg-slate-50 border border-slate-300 rounded-lg px-3 py-2 text-sm text-slate-900" />
+          <input required placeholder="Họ tên" value={form.full_name} onChange={(e) => setForm({ ...form, full_name: e.target.value })} className="bg-slate-50 border border-slate-300 rounded-lg px-3 py-2 text-sm text-slate-900" />
+          <input required type="password" placeholder="Mật khẩu" value={form.password} onChange={(e) => setForm({ ...form, password: e.target.value })} className="bg-slate-50 border border-slate-300 rounded-lg px-3 py-2 text-sm text-slate-900" />
+          <select value={form.role} onChange={(e) => setForm({ ...form, role: e.target.value })} className="bg-slate-50 border border-slate-300 rounded-lg px-3 py-2 text-sm text-slate-900">
             <option value="admin">Admin</option>
             <option value="operator">Operator</option>
             <option value="viewer">Viewer</option>
@@ -61,11 +61,11 @@ export default function UsersPage() {
         </button>
       </form>
 
-      <div className="bg-slate-900 border border-slate-800 rounded-xl p-5">
-        <h3 className="font-semibold text-white mb-4 flex items-center gap-2"><Users size={18} /> Danh sách người dùng</h3>
+      <div className="bg-white border border-slate-200 rounded-xl p-5 shadow-sm">
+        <h3 className="font-semibold text-slate-900 mb-4 flex items-center gap-2"><Users size={18} /> Danh sách người dùng</h3>
         <div className="overflow-x-auto">
           <table className="w-full text-sm text-left">
-            <thead className="text-xs text-slate-400 border-b border-slate-800">
+            <thead className="text-xs text-slate-500 border-b border-slate-200">
               <tr>
                 <th className="py-2">Username</th>
                 <th className="py-2">Họ tên</th>
@@ -74,17 +74,17 @@ export default function UsersPage() {
                 <th className="py-2 text-right">Hành động</th>
               </tr>
             </thead>
-            <tbody className="divide-y divide-slate-800">
+            <tbody className="divide-y divide-slate-200">
               {users.map((u) => (
                 <tr key={u.id}>
-                  <td className="py-2.5 text-white font-medium">{u.username}</td>
-                  <td className="py-2.5 text-slate-300">{u.full_name}</td>
-                  <td className="py-2.5 text-slate-400">{u.email}</td>
+                  <td className="py-2.5 text-slate-900 font-medium">{u.username}</td>
+                  <td className="py-2.5 text-slate-700">{u.full_name}</td>
+                  <td className="py-2.5 text-slate-500">{u.email}</td>
                   <td className="py-2.5">
-                    <span className="px-2 py-0.5 rounded bg-sky-500/20 text-sky-400 text-xs uppercase">{u.role}</span>
+                    <span className="px-2 py-0.5 rounded bg-sky-100 text-sky-700 text-xs font-semibold uppercase">{u.role}</span>
                   </td>
                   <td className="py-2.5 text-right">
-                    <button onClick={() => deleteUser(u.id)} className="text-red-400 hover:text-red-300 p-1">
+                    <button onClick={() => deleteUser(u.id)} className="text-red-500 hover:text-red-600 p-1">
                       <Trash2 size={16} />
                     </button>
                   </td>
@@ -95,12 +95,12 @@ export default function UsersPage() {
         </div>
       </div>
 
-      <div className="bg-slate-900 border border-slate-800 rounded-xl p-5">
-        <h3 className="font-semibold text-white mb-4 flex items-center gap-2"><History size={18} /> Nhật ký tương tác hệ thống</h3>
+      <div className="bg-white border border-slate-200 rounded-xl p-5 shadow-sm">
+        <h3 className="font-semibold text-slate-900 mb-4 flex items-center gap-2"><History size={18} /> Nhật ký tương tác hệ thống</h3>
         <div className="space-y-2 max-h-64 overflow-y-auto">
           {logs.map((l) => (
-            <div key={l.id} className="text-xs p-2.5 rounded bg-slate-950 border border-slate-800 flex justify-between">
-              <span><strong className="text-sky-400">{l.username || 'system'}</strong> — {l.action}: <span className="text-slate-400">{l.details}</span></span>
+            <div key={l.id} className="text-xs p-2.5 rounded bg-slate-50 border border-slate-200 flex justify-between">
+              <span><strong className="text-sky-600">{l.username || 'system'}</strong> — {l.action}: <span className="text-slate-600">{l.details}</span></span>
               <span className="text-slate-500">{new Date(l.created_at).toLocaleString('vi-VN')}</span>
             </div>
           ))}

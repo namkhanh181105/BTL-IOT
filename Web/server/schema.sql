@@ -46,6 +46,10 @@ CREATE TABLE IF NOT EXISTS thresholds (
 
 INSERT IGNORE INTO thresholds (id) VALUES (1);
 
+-- Tài khoản admin mặc định (mật khẩu: admin123)
+INSERT IGNORE INTO users (username, email, password_hash, full_name, role)
+VALUES ('admin', 'admin@smartpoultry.local', '$2a$10$N9qo8uLOickgx2ZMRZoMyeIjZAgcfl7p92ldGxad68LJZdL17lhWy', 'Quản trị viên', 'admin');
+
 CREATE TABLE IF NOT EXISTS alerts (
   id BIGINT AUTO_INCREMENT PRIMARY KEY,
   alert_type VARCHAR(50) NOT NULL,

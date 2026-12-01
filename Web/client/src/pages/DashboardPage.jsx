@@ -3,11 +3,10 @@ import { io } from 'socket.io-client';
 import api, { API_BASE_URL } from '../services/api';
 import {
   Thermometer, Droplets, Sun, Waves, Wind, Activity,
-  Fan, Flame, Lightbulb, DoorOpen, AlertTriangle, Wifi
+  Fan, Flame, Lightbulb, DoorOpen, AlertTriangle
 } from 'lucide-react';
-import {
-  ResponsiveContainer, LineChart, Line, XAxis, YAxis, Tooltip, CartesianGrid
-} from 'recharts';
+import { ResponsiveContainer, LineChart, Line, Tooltip } from 'recharts';
+import CoopVisual from '../components/CoopVisual';
 
 export default function DashboardPage({ user }) {
   const [telemetry, setTelemetry] = useState({
@@ -46,6 +45,9 @@ export default function DashboardPage({ user }) {
             time: new Date(item.created_at).toLocaleTimeString('vi-VN', { hour: '2-digit', minute: '2-digit', second: '2-digit' }),
             temp: item.temperature,
             hum: item.humidity,
+            lux: item.light_lux,
+            water: item.water_pct,
+            air: item.air_raw,
           }))
         );
       }
@@ -60,6 +62,9 @@ export default function DashboardPage({ user }) {
           time: new Date().toLocaleTimeString('vi-VN', { hour: '2-digit', minute: '2-digit', second: '2-digit' }),
           temp: data.t,
           hum: data.h,
+          lux: data.lux,
+          water: data.w,
+          air: data.air,
         },
       ]);
     });
@@ -88,12 +93,12 @@ export default function DashboardPage({ user }) {
   };
 
   const sensorCards = [
-    { label: 'Nhiệt độ', value: `${telemetry.t}°C`, icon: Thermometer, color: 'text-rose-400', bg: 'bg-rose-500/10' },
-    { label: 'Độ ẩm', value: `${telemetry.h}%`, icon: Droplets, color: 'text-sky-400', bg: 'bg-sky-500/10' },
-    { label: 'Ánh sáng', value: `${telemetry.lux} lux`, icon: Sun, color: 'text-amber-400', bg: 'bg-amber-500/10' },
-    { label: 'Mực nước', value: `${telemetry.w}%`, icon: Waves, color: 'text-cyan-400', bg: 'bg-cyan-500/10' },
-    { label: 'Khí chuồng (ADC)', value: telemetry.air, icon: Wind, color: 'text-emerald-400', bg: 'bg-emerald-500/10' },
-    { label: 'Chuyển động (PIR)', value: telemetry.pir ? 'Có' : 'Không', icon: Activity, color: 'text-purple-400', bg: 'bg-purple-500/10' },
+    { label: 'Nhiệt độ', value: `${telemetry.t}°C`, icon: Thermometer, color: 'text-rose-500', bg: 'bg-rose-50', dataKey: 'temp', stroke: '#e11d48' },
+    { label: 'Độ ẩm', value: `${telemetry.h}%`, icon: Droplets, color: 'text-sky-500', bg: 'bg-sky-50', dataKey: 'hum', stroke: '#0284c7' },
+    { label: 'Ánh sáng', value: `${telemetry.lux} lx`, icon: Sun, color: 'text-amber-500', bg: 'bg-amber-50', dataKey: 'lux', stroke: '#d97706' },
+    { label: 'Mực nước', value: `${telemetry.w}%`, icon: Waves, color: 'text-cyan-500', bg: 'bg-cyan-50', dataKey: 'water', stroke: '#0891b2' },
+    { label: 'Khí chuồng', value: telemetry.air, icon: Wind, color: 'text-emerald-500', bg: 'bg-emerald-50', dataKey: 'air', stroke: '#059669' },
+    { label: 'Chuyển động', value: telemetry.pir ? 'Có' : 'Không', icon: Activity, color: 'text-purple-500', bg: 'bg-purple-50', dataKey: null },
   ];
 
   const actuators = [
@@ -101,106 +106,109 @@ export default function DashboardPage({ user }) {
     { key: 'heater', label: 'Máy sưởi ấm', state: telemetry.heat, icon: Flame },
     { key: 'pump', label: 'Bơm nước máng', state: telemetry.pump, icon: Waves },
     { key: 'light', label: 'Đèn chiếu sáng', state: telemetry.light, icon: Lightbulb },
-    { key: 'servo', label: 'Cửa / Máng ăn (Servo)', state: telemetry.servo, icon: DoorOpen, allowInAuto: true },
+    { key: 'servo', label: 'Phễu thức ăn', state: telemetry.servo, icon: DoorOpen, allowInAuto: true },
   ];
 
   return (
-    <div className="space-y-6">
+    <div className="space-y-5">
       {(securityBanner || telemetry.alarm === 1) && (
-        <div className="p-4 rounded-xl bg-red-500/15 border border-red-500/40 flex items-center gap-3 text-red-300">
-          <AlertTriangle className="shrink-0 text-red-400" />
+        <div className="p-3.5 rounded-xl bg-red-50 border border-red-200 flex items-center gap-3 text-red-700">
+          <AlertTriangle className="shrink-0 text-red-500" size={18} />
           <div className="text-sm font-medium">
             {securityBanner || 'Cảnh báo: Hệ thống đang kích hoạt trạng thái báo động hoặc phát hiện sự cố thiết bị!'}
           </div>
         </div>
       )}
 
-      <div className="flex flex-wrap items-center justify-between gap-4">
-        <div>
-          <h2 className="text-xl font-bold text-white">Giám sát & Điều khiển Chuồng Gà</h2>
-          <p className="text-sm text-slate-400 flex items-center gap-2 mt-1">
-            <Wifi size={14} className="text-emerald-400" /> Tín hiệu WiFi: {telemetry.rssi} dBm
-          </p>
-        </div>
+      <div className="grid grid-cols-1 lg:grid-cols-4 gap-5 items-start">
+        {/* Left Column: Compact Gauges + Mini Charts + Visual Coop */}
+        <div className="lg:col-span-3 space-y-5">
+          <div className="grid grid-cols-2 sm:grid-cols-3 xl:grid-cols-6 gap-3">
+            {sensorCards.map((c) => (
+              <div key={c.label} className="bg-white border border-slate-200 rounded-xl p-3 shadow-sm flex flex-col justify-between">
+                <div>
+                  <div className="flex items-center justify-between mb-1">
+                    <span className="text-[11px] text-slate-500 font-medium">{c.label}</span>
+                    <div className={`p-1.5 rounded-lg ${c.bg} ${c.color}`}>
+                      <c.icon size={14} />
+                    </div>
+                  </div>
+                  <div className="text-lg font-bold text-slate-900">{c.value}</div>
+                </div>
 
-        <div className="flex items-center gap-3">
-          <span className="text-sm text-slate-400">Chế độ:</span>
-          <button
-            disabled={!canControl}
-            onClick={toggleMode}
-            className={`px-4 py-2 rounded-lg font-semibold text-sm transition ${
-              telemetry.mode === 'AUTO'
-                ? 'bg-emerald-600 hover:bg-emerald-500 text-white'
-                : 'bg-amber-600 hover:bg-amber-500 text-white'
-            } ${!canControl && 'opacity-50 cursor-not-allowed'}`}
-          >
-            {telemetry.mode === 'AUTO' ? 'TỰ ĐỘNG (AUTO)' : 'THỦ CÔNG (MANUAL)'}
-          </button>
-        </div>
-      </div>
-
-      {/* Sensor Cards */}
-      <div className="grid grid-cols-2 md:grid-cols-3 lg:grid-cols-6 gap-4">
-        {sensorCards.map((c) => (
-          <div key={c.label} className="bg-slate-900 border border-slate-800 rounded-xl p-4">
-            <div className="flex items-center justify-between mb-2">
-              <span className="text-xs text-slate-400">{c.label}</span>
-              <div className={`p-2 rounded-lg ${c.bg} ${c.color}`}>
-                <c.icon size={16} />
+                {c.dataKey && (
+                  <div className="h-12 mt-2">
+                    <ResponsiveContainer width="100%" height="100%">
+                      <LineChart data={history}>
+                        <Tooltip
+                          contentStyle={{ fontSize: '10px', padding: '2px 6px', borderRadius: '6px' }}
+                          labelFormatter={() => ''}
+                        />
+                        <Line type="monotone" dataKey={c.dataKey} stroke={c.stroke} strokeWidth={1.8} dot={false} />
+                      </LineChart>
+                    </ResponsiveContainer>
+                  </div>
+                )}
               </div>
-            </div>
-            <div className="text-xl font-bold text-white">{c.value}</div>
+            ))}
           </div>
-        ))}
-      </div>
 
-      {/* Actuators & Chart */}
-      <div className="grid grid-cols-1 lg:grid-cols-3 gap-6">
-        <div className="bg-slate-900 border border-slate-800 rounded-xl p-5 space-y-4">
-          <h3 className="font-semibold text-white">Cơ cấu chấp hành</h3>
-          <div className="space-y-3">
+          <CoopVisual telemetry={telemetry} />
+        </div>
+
+        {/* Right Column: Sticky Actuator Control Panel */}
+        <div className="lg:col-span-1 bg-white border border-slate-200 rounded-xl p-4 shadow-sm space-y-4 lg:sticky lg:top-20">
+          <div className="flex items-center justify-between pb-3 border-b border-slate-100">
+            <h3 className="font-semibold text-slate-900 text-sm">Cơ cấu chấp hành</h3>
+            <div className="flex items-center gap-2">
+              <span className="text-[11px] font-semibold text-slate-500">
+                {telemetry.mode === 'AUTO' ? 'TỰ ĐỘNG' : 'THỦ CÔNG'}
+              </span>
+              <button
+                disabled={!canControl}
+                onClick={toggleMode}
+                title="Chuyển chế độ Tự động / Thủ công"
+                className={`relative inline-flex h-6 w-11 items-center rounded-full transition-colors ${
+                  telemetry.mode === 'AUTO' ? 'bg-emerald-500' : 'bg-amber-500'
+                } ${!canControl && 'opacity-50 cursor-not-allowed'}`}
+              >
+                <span
+                  className={`inline-block h-4 w-4 transform rounded-full bg-white transition-transform ${
+                    telemetry.mode === 'AUTO' ? 'translate-x-1' : 'translate-x-6'
+                  }`}
+                />
+              </button>
+            </div>
+          </div>
+
+          <div className="space-y-2.5">
             {actuators.map((act) => {
               const disabled = !canControl || (telemetry.mode === 'AUTO' && !act.allowInAuto);
               return (
-                <div key={act.key} className="flex items-center justify-between p-3 rounded-lg bg-slate-950 border border-slate-800">
-                  <div className="flex items-center gap-3">
-                    <act.icon size={18} className={act.state ? 'text-sky-400' : 'text-slate-500'} />
-                    <span className="text-sm text-slate-200">{act.label}</span>
+                <div key={act.key} className="flex items-center justify-between p-2.5 rounded-lg bg-slate-50 border border-slate-200">
+                  <div className="flex items-center gap-2.5">
+                    <act.icon size={16} className={act.state ? 'text-sky-600' : 'text-slate-400'} />
+                    <span className="text-xs text-slate-700 font-medium">{act.label}</span>
                   </div>
                   <button
                     disabled={disabled}
                     onClick={() => sendCommand({ [act.key]: !act.state })}
-                    className={`px-3 py-1.5 rounded-md text-xs font-semibold transition ${
-                      act.state ? 'bg-sky-600 text-white' : 'bg-slate-800 text-slate-400'
+                    className={`px-2.5 py-1 rounded-md text-[11px] font-semibold transition ${
+                      act.state ? 'bg-sky-600 text-white' : 'bg-slate-200 text-slate-600'
                     } ${disabled ? 'opacity-50 cursor-not-allowed' : 'hover:opacity-90'}`}
                   >
-                    {act.state ? 'ĐANG BẬT' : 'ĐANG TẮT'}
+                    {act.state ? 'BẬT' : 'TẮT'}
                   </button>
                 </div>
               );
             })}
           </div>
+
           {telemetry.mode === 'AUTO' && (
-            <p className="text-xs text-slate-500">
-              * Chuyển sang chế độ THỦ CÔNG (MANUAL) để điều khiển trực tiếp Quạt, Sưởi, Bơm, Đèn.
+            <p className="text-[11px] text-slate-500 leading-relaxed">
+              * Đang ở chế độ <strong>Tự động</strong>. Gạt công tắc sang <strong>Thủ công</strong> để bật/tắt trực tiếp từng thiết bị.
             </p>
           )}
-        </div>
-
-        <div className="lg:col-span-2 bg-slate-900 border border-slate-800 rounded-xl p-5">
-          <h3 className="font-semibold text-white mb-4">Biểu đồ Nhiệt độ & Độ ẩm Realtime</h3>
-          <div className="h-72">
-            <ResponsiveContainer width="100%" height="100%">
-              <LineChart data={history}>
-                <CartesianGrid strokeDasharray="3 3" stroke="#1e293b" />
-                <XAxis dataKey="time" stroke="#64748b" fontSize={12} />
-                <YAxis stroke="#64748b" fontSize={12} />
-                <Tooltip contentStyle={{ backgroundColor: '#0f172a', borderColor: '#334155' }} />
-                <Line type="monotone" dataKey="temp" name="Nhiệt độ (°C)" stroke="#fb7185" strokeWidth={2} dot={false} />
-                <Line type="monotone" dataKey="hum" name="Độ ẩm (%)" stroke="#38bdf8" strokeWidth={2} dot={false} />
-              </LineChart>
-            </ResponsiveContainer>
-          </div>
         </div>
       </div>
     </div>
