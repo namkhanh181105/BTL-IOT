@@ -1,0 +1,117 @@
+import React, { useEffect, useState } from 'react';
+import api from '../services/api';
+import { Bell, Save, CheckCircle } from 'lucide-react';
+
+export default function AlertsPage({ user }) {
+  const [thresholds, setThresholds] = useState({
+    temp_high: 35, temp_low: 12, hum_high: 90, air_high: 3500, water_low: 20, fan_on_c: 30, heater_on_c: 18
+  });
+  const [alerts, setAlerts] = useState([]);
+  const [savedMsg, setSavedMsg] = useState('');
+  const canEdit = user?.role === 'admin' || user?.role === 'operator';
+
+  const loadData = async () => {
+    try {
+      const [thRes, alRes] = await Promise.all([
+        api.get('/poultry/thresholds'),
+        api.get('/poultry/alerts'),
+      ]);
+      if (thRes.data) setThresholds(thRes.data);
+      setAlerts(alRes.data || []);
+    } catch (err) {}
+  };
+
+  useEffect(() => {
+    loadData();
+  }, []);
+
+  const handleSaveThresholds = async (e) => {
+    e.preventDefault();
+    try {
+      await api.put('/poultry/thresholds', thresholds);
+      setSavedMsg('Đã lưu ngưỡng cảnh báo & đồng bộ xuống ESP32!');
+      setTimeout(() => setSavedMsg(''), 3000);
+    } catch (err) {
+      alert('Lỗi cập nhật ngưỡng');
+    }
+  };
+
+  const ackAlert = async (id) => {
+    await api.put(`/poultry/alerts/${id}/ack`);
+    loadData();
+  };
+
+  return (
+    <div className="space-y-6">
+      <h2 className="text-xl font-bold text-white">Quản lý Ngưỡng & Cảnh báo</h2>
+
+      <form onSubmit={handleSaveThresholds} className="bg-slate-900 border border-slate-800 rounded-xl p-5 space-y-4">
+        <h3 className="font-semibold text-white">Cấu hình ngưỡng tự động & cảnh báo</h3>
+        {savedMsg && <div className="p-3 rounded-lg bg-emerald-500/10 text-emerald-400 text-sm">{savedMsg}</div>}
+        <div className="grid grid-cols-2 md:grid-cols-4 gap-4">
+          {[
+            { key: 'temp_high', label: 'Nhiệt độ cao (°C)' },
+            { key: 'temp_low', label: 'Nhiệt độ thấp (°C)' },
+            { key: 'hum_high', label: 'Độ ẩm cao (%)' },
+            { key: 'air_high', label: 'Khí độc cao (ADC)' },
+            { key: 'water_low', label: 'Mực nước thấp (%)' },
+            { key: 'fan_on_c', label: 'Bật quạt khi (°C)' },
+            { key: 'heater_on_c', label: 'Bật sưởi khi (°C)' },
+          ].map((f) => (
+            <div key={f.key}>
+              <label className="text-xs text-slate-400 block mb-1">{f.label}</label>
+              <input
+                type="number"
+                step="0.1"
+                disabled={!canEdit}
+                value={thresholds[f.key] ?? ''}
+                onChange={(e) => setThresholds({ ...thresholds, [f.key]: Number(e.target.value) })}
+                className="w-full bg-slate-950 border border-slate-800 rounded-lg px-3 py-2 text-sm text-white"
+              />
+            </div>
+          ))}
+        </div>
+        {canEdit && (
+          <button type="submit" className="inline-flex items-center gap-2 bg-sky-600 hover:bg-sky-500 text-white px-4 py-2 rounded-lg text-sm font-semibold">
+            <Save size={16} /> Lưu cấu hình
+          </button>
+        )}
+      </form>
+
+      <div className="bg-slate-900 border border-slate-800 rounded-xl p-5">
+        <h3 className="font-semibold text-white mb-4 flex items-center gap-2">
+          <Bell size={18} className="text-amber-400" /> Lịch sử cảnh báo (Web & Gmail)
+        </h3>
+        <div className="space-y-2">
+          {alerts.length === 0 && <p className="text-sm text-slate-500">Chưa có cảnh báo nào.</p>}
+          {alerts.map((a) => (
+            <div key={a.id} className="flex items-center justify-between p-3 rounded-lg bg-slate-950 border border-slate-800">
+              <div>
+                <div className="flex items-center gap-2">
+                  <span className={`text-xs px-2 py-0.5 rounded font-semibold ${
+                    a.severity === 'critical' ? 'bg-red-500/20 text-red-400' : 'bg-amber-500/20 text-amber-400'
+                  }`}>
+                    {a.alert_type}
+                  </span>
+                  <span className="text-xs text-slate-500">{new Date(a.created_at).toLocaleString('vi-VN')}</span>
+                  {a.email_sent ? <span className="text-xs text-sky-400">• Đã gửi Gmail</span> : null}
+                </div>
+                <p className="text-sm text-slate-200 mt-1">{a.message}</p>
+              </div>
+              {!a.acknowledged && canEdit ? (
+                <button
+                  onClick={() => ackAlert(a.id)}
+                  className="text-xs bg-slate-800 hover:bg-slate-700 text-slate-200 px-3 py-1.5 rounded-md flex items-center gap-1"
+                >
+                  <CheckCircle size={14} /> Xác nhận
+                </button>
+              ) : (
+                <span className="text-xs text-emerald-400">Đã xử lý</span>
+              )}
+            </div>
+          ))}
+        </div>
+      </div>
+    </div>
+  );
+}
