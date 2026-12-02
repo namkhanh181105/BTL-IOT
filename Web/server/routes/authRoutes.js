@@ -3,8 +3,10 @@ const bcrypt = require('bcryptjs');
 const jwt = require('jsonwebtoken');
 const pool = require('../config/db');
 const { authenticate } = require('../middleware/auth');
+const { sendAlertEmail } = require('../services/mailService');
 
 const router = express.Router();
+const resetOtpStore = new Map(); // email -> { otp, expiresAt }
 
 async function logActivity(userId, username, action, details, ip) {
   try {
@@ -95,6 +97,46 @@ router.get('/me', authenticate, async (req, res) => {
     res.json(rows[0]);
   } catch (err) {
     res.status(500).json({ message: 'Lỗi server' });
+  }
+});
+
+router.post('/forgot-password', async (req, res) => {
+  const { email } = req.body;
+  if (!email) return res.status(400).json({ message: 'Vui lòng nhập email' });
+  try {
+    const [rows] = await pool.query('SELECT id, username FROM users WHERE email = ?', [email]);
+    if (rows.length === 0) {
+      return res.status(404).json({ message: 'Email không tồn tại trong hệ thống' });
+    }
+    const otp = String(Math.floor(100000 + Math.random() * 900000));
+    resetOtpStore.set(email, { otp, expiresAt: Date.now() + 10 * 60 * 1000 });
+    await sendAlertEmail(
+      'Mã OTP đặt lại mật khẩu',
+      `Xin chào ${rows[0].username},\nMã OTP đặt lại mật khẩu của bạn là: ${otp} (hiệu lực 10 phút).`
+    );
+    res.json({ message: 'Đã gửi mã OTP tới email của bạn' });
+  } catch (err) {
+    res.status(500).json({ message: 'Lỗi gửi OTP', error: err.message });
+  }
+});
+
+router.post('/reset-password', async (req, res) => {
+  const { email, otp, new_password } = req.body;
+  if (!email || !otp || !new_password) {
+    return res.status(400).json({ message: 'Vui lòng nhập đầy đủ email, OTP và mật khẩu mới' });
+  }
+  const record = resetOtpStore.get(email);
+  if (!record || record.otp !== String(otp).trim() || Date.now() > record.expiresAt) {
+    return res.status(400).json({ message: 'Mã OTP không hợp lệ hoặc đã hết hạn' });
+  }
+  try {
+    const hash = await bcrypt.hash(new_password, 10);
+    await pool.query('UPDATE users SET password_hash = ? WHERE email = ?', [hash, email]);
+    resetOtpStore.delete(email);
+    await logActivity(null, email, 'PASSWORD_RESET', 'User reset password via OTP', req.ip);
+    res.json({ message: 'Đặt lại mật khẩu thành công! Hãy đăng nhập lại.' });
+  } catch (err) {
+    res.status(500).json({ message: 'Lỗi đặt lại mật khẩu', error: err.message });
   }
 });
 

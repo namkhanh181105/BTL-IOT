@@ -18,12 +18,14 @@ constexpr uint8_t PIN_LIGHT_OUT = 25;     // Relay/Driver Đèn chiếu sáng
 constexpr uint8_t PIN_HEATER = 26;        // Relay/Driver Máy sưởi
 constexpr uint8_t PIN_I2C_SDA = 21;       // I2C SDA (BH1750)
 constexpr uint8_t PIN_I2C_SCL = 22;       // I2C SCL (BH1750)
+constexpr uint8_t PIN_HX711_DT = 19;      // HX711 Data
+constexpr uint8_t PIN_HX711_SCK = 23;     // HX711 Clock
 
 // =========================================================================================
 // CHU KỲ & HẰNG SỐ HỆ THỐNG
 // =========================================================================================
 constexpr uint32_t SENSOR_MS = 2500;
-constexpr uint32_t TELEMETRY_MS = 5000;
+constexpr uint32_t TELEMETRY_MS = 1000;
 constexpr uint32_t RECONNECT_MS = 5000;
 constexpr uint32_t PUMP_TIMEOUT_MS = 120000;
 constexpr int SERVO_CLOSED_DEG = 0;
@@ -47,6 +49,8 @@ struct Thresholds {
   int waterHardStop = 90;
   int dayStartH = 6;
   int dayEndH = 18;
+  float feedMinG = 50.0f;
+  float feedFullG = 200.0f;
 };
 
 struct SystemState {
@@ -67,6 +71,7 @@ struct SystemState {
   int waterPct = 0;
   int airRaw = 0;
   bool motionDetected = false;
+  float feedWeightG = 0.0f;
   uint32_t seqCounter = 0;
 };
 

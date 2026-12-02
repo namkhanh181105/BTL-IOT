@@ -22,9 +22,32 @@ export default function App() {
     if (!user) return;
     api.get('/poultry/alerts').then((res) => setAlerts((res.data || []).slice(0, 10))).catch(() => {});
 
+    let prevTelemetry = null;
     const socket = io(API_BASE_URL);
     socket.on('telemetry', (data) => {
       if (data.rssi !== undefined) setRssi(data.rssi);
+      if (prevTelemetry) {
+        const changes = [];
+        if (prevTelemetry.mode !== data.mode) changes.push(`Chế độ: ${data.mode === 'AUTO' ? 'TỰ ĐỘNG' : 'THỦ CÔNG'}`);
+        if (prevTelemetry.fan !== data.fan) changes.push(`Quạt: ${data.fan ? 'BẬT' : 'TẮT'}`);
+        if (prevTelemetry.heat !== data.heat) changes.push(`Sưởi: ${data.heat ? 'BẬT' : 'TẮT'}`);
+        if (prevTelemetry.pump !== data.pump) changes.push(`Bơm: ${data.pump ? 'BẬT' : 'TẮT'}`);
+        if (prevTelemetry.light !== data.light) changes.push(`Đèn: ${data.light ? 'BẬT' : 'TẮT'}`);
+        if (prevTelemetry.servo !== data.servo) changes.push(`Phễu thức ăn: ${data.servo ? 'MỞ' : 'ĐÓNG'}`);
+        if (changes.length > 0) {
+          const ev = {
+            id: Date.now(),
+            alert_type: 'STATE_CHANGE',
+            message: changes.join(' | '),
+            acknowledged: false,
+            created_at: new Date().toISOString(),
+          };
+          setAlerts((prev) => [ev, ...prev.slice(0, 9)]);
+          setToast(ev);
+          setTimeout(() => setToast(null), 4000);
+        }
+      }
+      prevTelemetry = data;
     });
     socket.on('alert', (newAlert) => {
       setAlerts((prev) => [newAlert, ...prev.slice(0, 9)]);

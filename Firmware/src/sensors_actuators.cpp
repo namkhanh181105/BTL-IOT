@@ -4,12 +4,15 @@
 #include <ESP32Servo.h>
 #include <Wire.h>
 #include <BH1750.h>
+#include <HX711.h>
 #include <time.h>
 
 static DHTesp dht;
 static Servo servo;
 static BH1750 lightMeter;
+static HX711 scale;
 static bool lightSensorReady = false;
+static bool scaleReady = false;
 
 void initSensorsAndActuators() {
   pinMode(PIN_PIR, INPUT);
@@ -23,6 +26,13 @@ void initSensorsAndActuators() {
   servo.attach(PIN_SERVO);
   Wire.begin(PIN_I2C_SDA, PIN_I2C_SCL);
   lightSensorReady = lightMeter.begin(BH1750::CONTINUOUS_HIGH_RES_MODE);
+
+  scale.begin(PIN_HX711_DT, PIN_HX711_SCK);
+  scale.set_scale(420.0f); // Hệ số hiệu chuẩn mặc định (có thể chỉnh theo loadcell thực tế)
+  if (scale.wait_ready_timeout(500)) {
+    scale.tare();
+    scaleReady = true;
+  }
 
   applyOutputs();
 }
@@ -55,6 +65,11 @@ void readSensors() {
   sysState.waterPct = constrain(map(rawWater, 0, 4095, 0, 100), 0, 100);
   sysState.airRaw = analogRead(PIN_AIR);
   sysState.motionDetected = (digitalRead(PIN_PIR) == HIGH);
+
+  if (scaleReady && scale.is_ready()) {
+    float w = scale.get_units(3);
+    sysState.feedWeightG = (w > 0.0f) ? w : 0.0f;
+  }
 }
 
 void runAutoLogic() {
@@ -99,5 +114,14 @@ void runAutoLogic() {
     else if (sysState.lightLux >= thresholds.luxOff) sysState.lightState = false;
   } else {
     sysState.lightState = false;
+  }
+
+  // Tự động đóng/mở phễu thức ăn (Servo) theo cân HX711
+  if (scaleReady) {
+    if (sysState.feedWeightG <= thresholds.feedMinG) {
+      sysState.servoOpen = true;
+    } else if (sysState.feedWeightG >= thresholds.feedFullG) {
+      sysState.servoOpen = false;
+    }
   }
 }

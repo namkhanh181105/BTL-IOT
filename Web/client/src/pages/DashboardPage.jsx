@@ -10,7 +10,7 @@ import CoopVisual from '../components/CoopVisual';
 
 export default function DashboardPage({ user }) {
   const [telemetry, setTelemetry] = useState({
-    t: 0, h: 0, lux: 0, w: 0, air: 0, pir: 0,
+    t: 0, h: 0, lux: 0, w: 0, air: 0, pir: 0, feed: 0,
     mode: 'AUTO', fan: 0, heat: 0, pump: 0, light: 0, servo: 0, alarm: 0, rssi: 0
   });
   const [history, setHistory] = useState([]);
@@ -29,6 +29,7 @@ export default function DashboardPage({ user }) {
           w: l.w ?? l.water_pct ?? 0,
           air: l.air ?? l.air_raw ?? 0,
           pir: l.pir ?? l.motion ?? 0,
+          feed: l.feed ?? 0,
           mode: l.mode || 'AUTO',
           fan: l.fan ?? l.fan_state ?? 0,
           heat: l.heat ?? l.heater_state ?? 0,
@@ -48,6 +49,7 @@ export default function DashboardPage({ user }) {
             lux: item.light_lux,
             water: item.water_pct,
             air: item.air_raw,
+            feed: item.feed_g ?? 0,
           }))
         );
       }
@@ -65,6 +67,7 @@ export default function DashboardPage({ user }) {
           lux: data.lux,
           water: data.w,
           air: data.air,
+          feed: data.feed ?? 0,
         },
       ]);
     });
@@ -80,6 +83,15 @@ export default function DashboardPage({ user }) {
 
   const sendCommand = async (cmd) => {
     if (!canControl) return;
+    setTelemetry((prev) => ({
+      ...prev,
+      ...(cmd.mode !== undefined ? { mode: cmd.mode } : {}),
+      ...(cmd.fan !== undefined ? { fan: cmd.fan ? 1 : 0 } : {}),
+      ...(cmd.heater !== undefined ? { heat: cmd.heater ? 1 : 0 } : {}),
+      ...(cmd.pump !== undefined ? { pump: cmd.pump ? 1 : 0 } : {}),
+      ...(cmd.light !== undefined ? { light: cmd.light ? 1 : 0 } : {}),
+      ...(cmd.servo !== undefined ? { servo: cmd.servo ? 1 : 0 } : {}),
+    }));
     try {
       await api.post('/poultry/command', cmd);
     } catch (err) {
@@ -93,11 +105,12 @@ export default function DashboardPage({ user }) {
   };
 
   const sensorCards = [
-    { label: 'Nhiệt độ', value: `${telemetry.t}°C`, icon: Thermometer, color: 'text-rose-500', bg: 'bg-rose-50', dataKey: 'temp', stroke: '#e11d48' },
-    { label: 'Độ ẩm', value: `${telemetry.h}%`, icon: Droplets, color: 'text-sky-500', bg: 'bg-sky-50', dataKey: 'hum', stroke: '#0284c7' },
-    { label: 'Ánh sáng', value: `${telemetry.lux} lx`, icon: Sun, color: 'text-amber-500', bg: 'bg-amber-50', dataKey: 'lux', stroke: '#d97706' },
-    { label: 'Mực nước', value: `${telemetry.w}%`, icon: Waves, color: 'text-cyan-500', bg: 'bg-cyan-50', dataKey: 'water', stroke: '#0891b2' },
-    { label: 'Khí chuồng', value: telemetry.air, icon: Wind, color: 'text-emerald-500', bg: 'bg-emerald-50', dataKey: 'air', stroke: '#059669' },
+    { label: 'Nhiệt độ', value: `${Number(telemetry.t || 0).toFixed(1)}°C`, icon: Thermometer, color: 'text-rose-500', bg: 'bg-rose-50', dataKey: 'temp', stroke: '#e11d48' },
+    { label: 'Độ ẩm', value: `${Number(telemetry.h || 0).toFixed(1)}%`, icon: Droplets, color: 'text-sky-500', bg: 'bg-sky-50', dataKey: 'hum', stroke: '#0284c7' },
+    { label: 'Ánh sáng', value: `${Number(telemetry.lux || 0).toFixed(1)} lx`, icon: Sun, color: 'text-amber-500', bg: 'bg-amber-50', dataKey: 'lux', stroke: '#d97706' },
+    { label: 'Mực nước', value: `${telemetry.w ?? 0}%`, icon: Waves, color: 'text-cyan-500', bg: 'bg-cyan-50', dataKey: 'water', stroke: '#0891b2' },
+    { label: 'Khí chuồng', value: `${telemetry.air ?? 0}`, icon: Wind, color: 'text-emerald-500', bg: 'bg-emerald-50', dataKey: 'air', stroke: '#059669' },
+    { label: 'Cân thức ăn', value: `${Number(telemetry.feed || 0).toFixed(1)} g`, icon: Sun, color: 'text-orange-500', bg: 'bg-orange-50', dataKey: 'feed', stroke: '#ea580c' },
     { label: 'Chuyển động', value: telemetry.pir ? 'Có' : 'Không', icon: Activity, color: 'text-purple-500', bg: 'bg-purple-50', dataKey: null },
   ];
 
@@ -123,17 +136,17 @@ export default function DashboardPage({ user }) {
       <div className="grid grid-cols-1 lg:grid-cols-4 gap-5 items-start">
         {/* Left Column: Compact Gauges + Mini Charts + Visual Coop */}
         <div className="lg:col-span-3 space-y-5">
-          <div className="grid grid-cols-2 sm:grid-cols-3 xl:grid-cols-6 gap-3">
+          <div className="grid grid-cols-2 sm:grid-cols-3 xl:grid-cols-7 gap-3">
             {sensorCards.map((c) => (
-              <div key={c.label} className="bg-white border border-slate-200 rounded-xl p-3 shadow-sm flex flex-col justify-between">
+              <div key={c.label} className="bg-white border border-slate-200 rounded-xl p-3 shadow-sm flex flex-col justify-between h-[126px]">
                 <div>
                   <div className="flex items-center justify-between mb-1">
-                    <span className="text-[11px] text-slate-500 font-medium">{c.label}</span>
-                    <div className={`p-1.5 rounded-lg ${c.bg} ${c.color}`}>
+                    <span className="text-[11px] text-slate-500 font-medium truncate">{c.label}</span>
+                    <div className={`p-1.5 rounded-lg shrink-0 ${c.bg} ${c.color}`}>
                       <c.icon size={14} />
                     </div>
                   </div>
-                  <div className="text-lg font-bold text-slate-900">{c.value}</div>
+                  <div className="text-base font-bold text-slate-900 whitespace-nowrap truncate">{c.value}</div>
                 </div>
 
                 {c.dataKey && (
@@ -183,7 +196,7 @@ export default function DashboardPage({ user }) {
 
           <div className="space-y-2.5">
             {actuators.map((act) => {
-              const disabled = !canControl || (telemetry.mode === 'AUTO' && !act.allowInAuto);
+              const disabled = !canControl;
               return (
                 <div key={act.key} className="flex items-center justify-between p-2.5 rounded-lg bg-slate-50 border border-slate-200">
                   <div className="flex items-center gap-2.5">
@@ -192,7 +205,12 @@ export default function DashboardPage({ user }) {
                   </div>
                   <button
                     disabled={disabled}
-                    onClick={() => sendCommand({ [act.key]: !act.state })}
+                    onClick={() =>
+                      sendCommand({
+                        ...(telemetry.mode === 'AUTO' ? { mode: 'MANUAL' } : {}),
+                        [act.key]: !act.state,
+                      })
+                    }
                     className={`px-2.5 py-1 rounded-md text-[11px] font-semibold transition ${
                       act.state ? 'bg-sky-600 text-white' : 'bg-slate-200 text-slate-600'
                     } ${disabled ? 'opacity-50 cursor-not-allowed' : 'hover:opacity-90'}`}
@@ -206,7 +224,7 @@ export default function DashboardPage({ user }) {
 
           {telemetry.mode === 'AUTO' && (
             <p className="text-[11px] text-slate-500 leading-relaxed">
-              * Đang ở chế độ <strong>Tự động</strong>. Gạt công tắc sang <strong>Thủ công</strong> để bật/tắt trực tiếp từng thiết bị.
+              * Đang ở chế độ <strong>Tự động</strong>. Khi bấm BẬT/TẮT thiết bị, hệ thống sẽ tự chuyển sang <strong>Thủ công</strong>.
             </p>
           )}
         </div>

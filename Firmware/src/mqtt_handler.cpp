@@ -74,10 +74,11 @@ static void mqttCallback(char* topic, byte* payload, unsigned int length) {
 
   applyOutputs();
   publishAck("ok", "Command applied");
+  publishTelemetry();
 }
 
 void initMQTT() {
-  netClient.setCACert(ROOT_CA);
+  netClient.setInsecure();
   mqtt.setServer(MQTT_BROKER, MQTT_PORT);
   mqtt.setCallback(mqttCallback);
 }
@@ -116,6 +117,7 @@ void publishTelemetry() {
   doc["w"] = sysState.waterPct;
   doc["air"] = sysState.airRaw;
   doc["pir"] = sysState.motionDetected ? 1 : 0;
+  doc["feed"] = roundf(sysState.feedWeightG * 10) / 10.0f;
   doc["mode"] = (sysState.mode == Mode::AUTO) ? "AUTO" : "MANUAL";
   doc["fan"] = sysState.fanState ? 1 : 0;
   doc["heat"] = sysState.heaterState ? 1 : 0;

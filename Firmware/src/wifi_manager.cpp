@@ -17,7 +17,23 @@ static uint32_t btnPressStartMs = 0;
 static String wifiSsid = "";
 static String wifiPass = "";
 
-static const char AP_HTML[] PROGMEM = R"rawliteral(
+static const char* AP_SSID = "SmartPoultry-Setup";
+static const char* AP_PASS = "12345678";
+
+static String buildAPHtml() {
+  int n = WiFi.scanNetworks();
+  String options = "";
+  if (n <= 0) {
+    options = "<option value=''>Không tìm thấy mạng WiFi nào</option>";
+  } else {
+    for (int i = 0; i < n; i++) {
+      String ssid = WiFi.SSID(i);
+      int rssi = WiFi.RSSI(i);
+      options += "<option value='" + ssid + "'>" + ssid + " (" + String(rssi) + " dBm)</option>";
+    }
+  }
+
+  String html = R"rawliteral(
 <!DOCTYPE html>
 <html lang="vi">
 <head>
@@ -25,25 +41,34 @@ static const char AP_HTML[] PROGMEM = R"rawliteral(
   <meta name="viewport" content="width=device-width, initial-scale=1.0">
   <title>Smart Poultry - Cấu hình WiFi</title>
   <style>
-    body { font-family: Arial, sans-serif; background: #0f172a; color: #f8fafc; display: flex; justify-content: center; align-items: center; min-height: 100vh; margin: 0; }
-    .card { background: #1e293b; padding: 24px; border-radius: 12px; width: 90%; max-width: 380px; box-shadow: 0 10px 25px rgba(0,0,0,0.4); }
-    h2 { margin-top: 0; color: #38bdf8; text-align: center; }
-    label { display: block; margin-top: 12px; font-size: 14px; color: #cbd5e1; }
-    input { width: 100%; padding: 10px; margin-top: 6px; border-radius: 6px; border: 1px solid #334155; background: #0f172a; color: #fff; box-sizing: border-box; }
-    button { width: 100%; padding: 12px; margin-top: 20px; border: none; border-radius: 6px; background: #0284c7; color: #fff; font-weight: bold; cursor: pointer; font-size: 15px; }
+    body { font-family: Arial, sans-serif; background: #f8fafc; color: #0f172a; display: flex; justify-content: center; align-items: center; min-height: 100vh; margin: 0; }
+    .card { background: #ffffff; padding: 24px; border-radius: 12px; width: 90%; max-width: 380px; box-shadow: 0 10px 25px rgba(0,0,0,0.08); border: 1px solid #e2e8f0; }
+    h2 { margin-top: 0; color: #0284c7; text-align: center; }
+    label { display: block; margin-top: 12px; font-size: 14px; color: #475569; font-weight: bold; }
+    select, input { width: 100%; padding: 10px; margin-top: 6px; border-radius: 6px; border: 1px solid #cbd5e1; background: #f8fafc; color: #0f172a; box-sizing: border-box; }
+    button { width: 100%; padding: 12px; margin-top: 16px; border: none; border-radius: 6px; background: #0284c7; color: #fff; font-weight: bold; cursor: pointer; font-size: 15px; }
     button:hover { background: #0369a1; }
-    .note { font-size: 12px; color: #94a3b8; margin-top: 14px; text-align: center; }
+    .btn-scan { background: #64748b; margin-top: 10px; }
+    .btn-scan:hover { background: #475569; }
+    .note { font-size: 12px; color: #64748b; margin-top: 14px; text-align: center; }
   </style>
 </head>
 <body>
   <div class="card">
     <h2>Smart Poultry WiFi</h2>
     <form action="/save" method="POST">
-      <label>Tên WiFi (SSID)</label>
-      <input type="text" name="ssid" required placeholder="Nhập tên WiFi...">
+      <label>Chọn mạng WiFi (Đã quét)</label>
+      <select name="ssid" required>)rawliteral";
+
+  html += options;
+
+  html += R"rawliteral(</select>
       <label>Mật khẩu WiFi</label>
-      <input type="password" name="pass" placeholder="Nhập mật khẩu...">
+      <input type="password" name="pass" placeholder="Nhập mật khẩu WiFi...">
       <button type="submit">Lưu & Kết nối lại</button>
+    </form>
+    <form action="/" method="GET">
+      <button type="submit" class="btn-scan">Quét lại WiFi</button>
     </form>
     <p class="note">Thiết bị sẽ tự khởi động lại sau khi lưu cấu hình.</p>
   </div>
@@ -51,17 +76,28 @@ static const char AP_HTML[] PROGMEM = R"rawliteral(
 </html>
 )rawliteral";
 
+  return html;
+}
+
 static void startAPMode() {
   apModeActive = true;
   WiFi.disconnect(true);
-  WiFi.mode(WIFI_AP);
-  WiFi.softAP("SmartPoultry-Setup", "12345678");
+  WiFi.mode(WIFI_AP_STA); // WIFI_AP_STA để vừa phát AP vừa scan được WiFi
+  WiFi.softAP(AP_SSID, AP_PASS);
   IPAddress ip = WiFi.softAPIP();
-  Serial.print("[AP MODE] Started. Connect to SmartPoultry-Setup, IP: ");
+
+  Serial.println("=========================================");
+  Serial.println("[AP MODE] Đã kích hoạt chế độ cấu hình WiFi!");
+  Serial.print("[AP MODE] SSID:     ");
+  Serial.println(AP_SSID);
+  Serial.print("[AP MODE] Password: ");
+  Serial.println(AP_PASS);
+  Serial.print("[AP MODE] IP:       ");
   Serial.println(ip);
+  Serial.println("=========================================");
 
   apServer.on("/", HTTP_GET, []() {
-    apServer.send_P(200, "text/html", AP_HTML);
+    apServer.send(200, "text/html", buildAPHtml());
   });
 
   apServer.on("/save", HTTP_POST, []() {
