@@ -51,6 +51,10 @@ struct Thresholds {
   int dayEndH = 18;
   float feedMinG = 50.0f;
   float feedFullG = 200.0f;
+  int feedHour1 = 7;
+  int feedHour2 = 12;
+  int feedHour3 = 17;
+  int feedDurationSec = 10;
 };
 
 struct SystemState {

@@ -116,9 +116,21 @@ void runAutoLogic() {
     sysState.lightState = false;
   }
 
-  // Tự động đóng/mở phễu thức ăn (Servo) theo cân HX711:
-  // Vượt ngưỡng -> phễu mở (90°, BẬT); dưới ngưỡng -> phễu đóng (0°, TẮT)
-  if (scaleReady) {
+  // Tự động đóng/mở phễu thức ăn (Servo) theo lịch giờ hoặc cân HX711
+  bool scheduledFeed = false;
+  if (getLocalTime(&timeinfo, 10)) {
+    if ((timeinfo.tm_hour == thresholds.feedHour1 ||
+         timeinfo.tm_hour == thresholds.feedHour2 ||
+         timeinfo.tm_hour == thresholds.feedHour3) &&
+        timeinfo.tm_min == 0 &&
+        timeinfo.tm_sec < thresholds.feedDurationSec) {
+      scheduledFeed = true;
+    }
+  }
+
+  if (scheduledFeed) {
+    sysState.servoOpen = true;
+  } else if (scaleReady) {
     if (sysState.feedWeightG >= thresholds.feedMinG) {
       sysState.servoOpen = true;
     } else {

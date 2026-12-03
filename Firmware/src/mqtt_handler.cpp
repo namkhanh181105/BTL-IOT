@@ -71,6 +71,10 @@ static void mqttCallback(char* topic, byte* payload, unsigned int length) {
   if (doc.containsKey("heater_on_c")) thresholds.heaterOnC = doc["heater_on_c"];
   if (doc.containsKey("air_vent_on")) thresholds.airVentOn = doc["air_vent_on"];
   if (doc.containsKey("water_min_pct")) thresholds.waterRequirePct = doc["water_min_pct"];
+  if (doc.containsKey("feed_h1")) thresholds.feedHour1 = doc["feed_h1"];
+  if (doc.containsKey("feed_h2")) thresholds.feedHour2 = doc["feed_h2"];
+  if (doc.containsKey("feed_h3")) thresholds.feedHour3 = doc["feed_h3"];
+  if (doc.containsKey("feed_dur")) thresholds.feedDurationSec = doc["feed_dur"];
 
   applyOutputs();
   publishAck("ok", "Command applied");

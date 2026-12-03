@@ -6,6 +6,52 @@ export default function AlertsPage({ user }) {
   const [thresholds, setThresholds] = useState({
     temp_high: 35, temp_low: 12, hum_high: 90, air_high: 3500, water_low: 20, fan_on_c: 30, heater_on_c: 18
   });
+  const [feedSchedule, setFeedSchedule] = useState({
+    feed_h1: 7, feed_h2: 12, feed_h3: 17, feed_dur: 10
+  });
+  const [countdownText, setCountdownText] = useState('');
+
+  useEffect(() => {
+    const updateCountdown = () => {
+      const now = new Date();
+      const hours = [feedSchedule.feed_h1, feedSchedule.feed_h2, feedSchedule.feed_h3]
+        .map((h) => Number(h))
+        .filter((h) => !Number.isNaN(h) && h >= 0 && h <= 23)
+        .sort((a, b) => a - b);
+
+      if (hours.length === 0) {
+        setCountdownText('Chưa có lịch hợp lệ');
+        return;
+      }
+
+      let nextTarget = null;
+      for (const h of hours) {
+        const candidate = new Date(now);
+        candidate.setHours(h, 0, 0, 0);
+        if (candidate > now) {
+          nextTarget = candidate;
+          break;
+        }
+      }
+      if (!nextTarget) {
+        nextTarget = new Date(now);
+        nextTarget.setDate(nextTarget.getDate() + 1);
+        nextTarget.setHours(hours[0], 0, 0, 0);
+      }
+
+      const diffSec = Math.max(0, Math.floor((nextTarget - now) / 1000));
+      const hh = Math.floor(diffSec / 3600);
+      const mm = Math.floor((diffSec % 3600) / 60);
+      const ss = diffSec % 60;
+      setCountdownText(
+        `Còn ${hh} giờ ${mm} phút ${ss} giây (lúc ${nextTarget.getHours()}:00)`
+      );
+    };
+
+    updateCountdown();
+    const timer = setInterval(updateCountdown, 1000);
+    return () => clearInterval(timer);
+  }, [feedSchedule]);
   const [alerts, setAlerts] = useState([]);
   const [savedMsg, setSavedMsg] = useState('');
   const canEdit = user?.role === 'admin' || user?.role === 'operator';
@@ -33,6 +79,17 @@ export default function AlertsPage({ user }) {
       setTimeout(() => setSavedMsg(''), 3000);
     } catch (err) {
       alert('Lỗi cập nhật ngưỡng');
+    }
+  };
+
+  const handleSaveFeedSchedule = async (e) => {
+    e.preventDefault();
+    try {
+      await api.post('/poultry/command', feedSchedule);
+      setSavedMsg('Đã đồng bộ lịch cho ăn tự động xuống ESP32!');
+      setTimeout(() => setSavedMsg(''), 3000);
+    } catch (err) {
+      alert('Lỗi đồng bộ lịch cho ăn');
     }
   };
 
@@ -74,6 +131,41 @@ export default function AlertsPage({ user }) {
         {canEdit && (
           <button type="submit" className="inline-flex items-center gap-2 bg-sky-600 hover:bg-sky-500 text-white px-4 py-2 rounded-lg text-sm font-semibold">
             <Save size={16} /> Lưu cấu hình
+          </button>
+        )}
+      </form>
+
+      <form onSubmit={handleSaveFeedSchedule} className="bg-white border border-slate-200 rounded-xl p-5 space-y-4 shadow-sm">
+        <div className="flex flex-wrap items-center justify-between gap-2">
+          <h3 className="font-semibold text-slate-900">Lịch cho ăn tự động (Phễu thức ăn)</h3>
+          <span className="text-xs font-semibold px-3 py-1 rounded-full bg-emerald-50 border border-emerald-200 text-emerald-700">
+            {countdownText}
+          </span>
+        </div>
+        <div className="grid grid-cols-2 md:grid-cols-4 gap-4">
+          {[
+            { key: 'feed_h1', label: 'Giờ cho ăn 1 (0-23h)' },
+            { key: 'feed_h2', label: 'Giờ cho ăn 2 (0-23h)' },
+            { key: 'feed_h3', label: 'Giờ cho ăn 3 (0-23h)' },
+            { key: 'feed_dur', label: 'Thời gian mở phễu (giây)' },
+          ].map((f) => (
+            <div key={f.key}>
+              <label className="text-xs text-slate-600 block mb-1">{f.label}</label>
+              <input
+                type="number"
+                min="0"
+                max={f.key === 'feed_dur' ? 60 : 23}
+                disabled={!canEdit}
+                value={feedSchedule[f.key]}
+                onChange={(e) => setFeedSchedule({ ...feedSchedule, [f.key]: Number(e.target.value) })}
+                className="w-full bg-slate-50 border border-slate-300 rounded-lg px-3 py-2 text-sm text-slate-900"
+              />
+            </div>
+          ))}
+        </div>
+        {canEdit && (
+          <button type="submit" className="inline-flex items-center gap-2 bg-emerald-600 hover:bg-emerald-500 text-white px-4 py-2 rounded-lg text-sm font-semibold">
+            <Save size={16} /> Lưu lịch cho ăn
           </button>
         )}
       </form>

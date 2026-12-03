@@ -1,6 +1,36 @@
-import React from 'react';
+import React, { useEffect, useState } from 'react';
 
 export default function CoopVisual({ telemetry }) {
+  const [countdownText, setCountdownText] = useState('');
+
+  useEffect(() => {
+    const updateCountdown = () => {
+      const now = new Date();
+      const hours = [7, 12, 17];
+      let nextTarget = null;
+      for (const h of hours) {
+        const candidate = new Date(now);
+        candidate.setHours(h, 0, 0, 0);
+        if (candidate > now) {
+          nextTarget = candidate;
+          break;
+        }
+      }
+      if (!nextTarget) {
+        nextTarget = new Date(now);
+        nextTarget.setDate(nextTarget.getDate() + 1);
+        nextTarget.setHours(hours[0], 0, 0, 0);
+      }
+      const diffSec = Math.max(0, Math.floor((nextTarget - now) / 1000));
+      const hh = String(Math.floor(diffSec / 3600)).padStart(2, '0');
+      const mm = String(Math.floor((diffSec % 3600) / 60)).padStart(2, '0');
+      const ss = String(diffSec % 60).padStart(2, '0');
+      setCountdownText(`${hh}:${mm}:${ss} (${nextTarget.getHours()}:00)`);
+    };
+    updateCountdown();
+    const timer = setInterval(updateCountdown, 1000);
+    return () => clearInterval(timer);
+  }, []);
   const {
     w = 0,
     pir = 0,
@@ -19,13 +49,18 @@ export default function CoopVisual({ telemetry }) {
 
   return (
     <div className="bg-white border border-slate-200 rounded-xl p-4 shadow-sm">
-      <div className="flex items-center justify-between mb-2">
+      <div className="flex flex-wrap items-center justify-between gap-2 mb-2">
         <h3 className="font-semibold text-sm text-slate-900">Mô phỏng Trực quan Chuồng Gà</h3>
-        {alarm === 1 && (
-          <span className="px-2 py-0.5 rounded-full bg-red-100 text-red-700 text-xs font-semibold animate-pulse">
-            CẢNH BÁO SỰ CỐ / CAN THIỆP
+        <div className="flex items-center gap-2">
+          <span className="px-2.5 py-0.5 rounded-full bg-amber-50 border border-amber-200 text-amber-800 text-xs font-semibold">
+            Cho ăn sau: {countdownText}
           </span>
-        )}
+          {alarm === 1 && (
+            <span className="px-2 py-0.5 rounded-full bg-red-100 text-red-700 text-xs font-semibold animate-pulse">
+              CẢNH BÁO SỰ CỐ / CAN THIỆP
+            </span>
+          )}
+        </div>
       </div>
 
       <div className="max-w-2xl mx-auto">
