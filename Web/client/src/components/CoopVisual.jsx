@@ -161,6 +161,17 @@ export default function CoopVisual({ telemetry }) {
           {/* Phễu bên ngoài */}
           <g transform="translate(740, 120)">
             <polygon points="10,0 82,0 60,48 32,48" fill="#fed7aa" stroke="#c2410c" strokeWidth="3" />
+            {/* Thức ăn dạng hạt bên trong phễu */}
+            <circle cx="28" cy="12" r="4" fill="#d97706" />
+            <circle cx="40" cy="10" r="4.5" fill="#f59e0b" />
+            <circle cx="52" cy="13" r="4" fill="#b45309" />
+            <circle cx="64" cy="11" r="4" fill="#d97706" />
+            <circle cx="34" cy="23" r="4" fill="#f59e0b" />
+            <circle cx="46" cy="22" r="4.5" fill="#b45309" />
+            <circle cx="58" cy="24" r="4" fill="#d97706" />
+            <circle cx="40" cy="34" r="3.8" fill="#d97706" />
+            <circle cx="51" cy="35" r="3.8" fill="#f59e0b" />
+            <circle cx="46" cy="43" r="3.2" fill="#b45309" />
             <rect x="30" y="48" width="32" height="10" rx="2" fill={servo ? '#16a34a' : '#dc2626'} />
             <text x="46" y="-8" textAnchor="middle" fill="#9a3412" fontSize="11" fontWeight="900">
               PHỄU ({servo ? 'CẤP' : 'ĐÓNG'})

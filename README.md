@@ -6,7 +6,7 @@ Hệ thống IoT tự động chăm sóc vật nuôi, giám sát môi trường 
 
 - **Giám sát môi trường realtime**: Nhiệt độ, độ ẩm (DHT22), cường độ ánh sáng (BH1750), mực nước máng uống, nồng độ khí chuồng nuôi (MQ135), phát hiện chuyển động (PIR ngoài), cân trọng lượng thức ăn (HX711).
 - **Điều khiển 2 chế độ (AUTO / MANUAL)**:
-  - `AUTO`: Tự động bật/tắt quạt thông gió, máy sưởi, máy bơm nước (có bảo vệ chống tràn & timeout), đèn chiếu sáng theo ngưỡng và thời gian trong ngày, tự động đóng/mở phễu thức ăn (Servo) theo cân HX711; hoạt động độc lập ngay cả khi mất mạng.
+  - `AUTO`: Tự động bật/tắt quạt thông gió, máy sưởi, máy bơm nước (có bảo vệ chống tràn & timeout), đèn chiếu sáng theo ngưỡng và thời gian trong ngày; tự động đóng/mở phễu thức ăn (Servo) theo lịch giờ (`7h`, `12h`, `17h`) và cân HX711; hoạt động độc lập ngay cả khi mất mạng.
   - `MANUAL`: Điều khiển trực tiếp từng thiết bị và phễu thức ăn từ giao diện Web (tự động chuyển từ `AUTO` sang `MANUAL` khi thao tác).
 - **Cấu hình WiFi qua AP Mode**: Nhấn giữ nút `BOOT` (`GPIO 0`) 2 giây trên ESP32 để phát AP `SmartPoultry-Setup` (`192.168.4.1`), tự động quét danh sách WiFi (SSID) và nhập mật khẩu qua WebServer mà không cần nạp lại code.
 - **Bảo mật truy cập & lệnh điều khiển**:
@@ -20,9 +20,11 @@ Hệ thống IoT tự động chăm sóc vật nuôi, giám sát môi trường 
 
 - **Firmware**: ESP32 DevKit V4, PlatformIO (Arduino Framework), WiFiClientSecure, PubSubClient, ArduinoJson, WebServer (AP Mode).
 - **Backend**: Node.js, Express, Socket.IO, MySQL (`mysql2`), MQTT (`mqtt`), JWT, Bcrypt, Nodemailer, Helmet, Express Rate Limit.
-- **Frontend**: Vite, ReactJS, TailwindCSS, Recharts, Lucide Icons, Axios, Socket.IO-client (hỗ trợ deploy GitHub Pages).
+- **Frontend**: Vite, ReactJS, TailwindCSS, Recharts, Lucide Icons, Axios, Socket.IO-client (đã cấu hình CI/CD deploy GitHub Pages & Render Backend).
 
 ## Sơ đồ nối dây phần cứng (ESP32)
+
+![Sơ đồ nối dây ESP32](docs/wiring_diagram.jpg)
 
 | Thành phần | Chân ESP32 (GPIO) | Ghi chú |
 | :--- | :--- | :--- |
