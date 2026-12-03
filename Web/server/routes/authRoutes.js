@@ -140,4 +140,56 @@ router.post('/reset-password', async (req, res) => {
   }
 });
 
+router.post('/google', async (req, res) => {
+  const { credential } = req.body;
+  if (!credential) {
+    return res.status(400).json({ message: 'Thiếu Google credential token' });
+  }
+  try {
+    const verifyRes = await fetch(`https://oauth2.googleapis.com/tokeninfo?id_token=${encodeURIComponent(credential)}`);
+    const payload = await verifyRes.json();
+    if (!verifyRes.ok || !payload.email) {
+      return res.status(401).json({ message: 'Google token không hợp lệ' });
+    }
+    if (process.env.GOOGLE_CLIENT_ID && payload.aud !== process.env.GOOGLE_CLIENT_ID) {
+      return res.status(401).json({ message: 'Google Client ID không khớp' });
+    }
+
+    const email = payload.email;
+    const fullName = payload.name || email.split('@')[0];
+
+    let [rows] = await pool.query('SELECT * FROM users WHERE email = ?', [email]);
+    let user;
+    if (rows.length === 0) {
+      const baseUsername = email.split('@')[0].replace(/[^a-zA-Z0-9_]/g, '') + '_' + Math.floor(100 + Math.random() * 900);
+      const randomHash = await bcrypt.hash(Math.random().toString(36), 10);
+      const [countRows] = await pool.query('SELECT COUNT(*) as total FROM users');
+      const role = countRows[0].total === 0 ? 'admin' : 'viewer';
+      const [result] = await pool.query(
+        'INSERT INTO users (username, email, password_hash, full_name, role) VALUES (?, ?, ?, ?, ?)',
+        [baseUsername, email, randomHash, fullName, role]
+      );
+      user = { id: result.insertId, username: baseUsername, email, full_name: fullName, role, is_active: 1 };
+    } else {
+      user = rows[0];
+      if (!user.is_active) {
+        return res.status(403).json({ message: 'Tài khoản đã bị khóa' });
+      }
+    }
+
+    const token = jwt.sign(
+      { id: user.id, username: user.username, role: user.role, full_name: user.full_name },
+      process.env.JWT_SECRET || 'dev_secret',
+      { expiresIn: process.env.JWT_EXPIRES_IN || '7d' }
+    );
+    await logActivity(user.id, user.username, 'GOOGLE_LOGIN', 'User logged in with Google', req.ip);
+    res.json({
+      token,
+      user: { id: user.id, username: user.username, email: user.email, full_name: user.full_name, role: user.role },
+    });
+  } catch (err) {
+    res.status(500).json({ message: 'Lỗi đăng nhập Google', error: err.message });
+  }
+});
+
 module.exports = router;

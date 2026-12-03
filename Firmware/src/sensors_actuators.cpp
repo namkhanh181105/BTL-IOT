@@ -116,11 +116,12 @@ void runAutoLogic() {
     sysState.lightState = false;
   }
 
-  // Tự động đóng/mở phễu thức ăn (Servo) theo cân HX711
+  // Tự động đóng/mở phễu thức ăn (Servo) theo cân HX711:
+  // Vượt ngưỡng -> phễu mở (90°, BẬT); dưới ngưỡng -> phễu đóng (0°, TẮT)
   if (scaleReady) {
-    if (sysState.feedWeightG <= thresholds.feedMinG) {
+    if (sysState.feedWeightG >= thresholds.feedMinG) {
       sysState.servoOpen = true;
-    } else if (sysState.feedWeightG >= thresholds.feedFullG) {
+    } else {
       sysState.servoOpen = false;
     }
   }

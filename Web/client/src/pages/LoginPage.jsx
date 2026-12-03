@@ -1,4 +1,4 @@
-import React, { useState } from 'react';
+import React, { useEffect, useRef, useState } from 'react';
 import api from '../services/api';
 import { ShieldCheck, Lock, User, Mail } from 'lucide-react';
 
@@ -8,6 +8,31 @@ export default function LoginPage({ onLogin }) {
   const [form, setForm] = useState({ username: '', email: '', password: '', full_name: '', otp: '', new_password: '' });
   const [error, setError] = useState('');
   const [success, setSuccess] = useState('');
+  const googleBtnRef = useRef(null);
+
+  useEffect(() => {
+    const clientId = import.meta.env.VITE_GOOGLE_CLIENT_ID;
+    if (mode !== 'login' || !clientId || !window.google || !googleBtnRef.current) return;
+    window.google.accounts.id.initialize({
+      client_id: clientId,
+      callback: async (response) => {
+        try {
+          const res = await api.post('/auth/google', { credential: response.credential });
+          localStorage.setItem('sp_token', res.data.token);
+          localStorage.setItem('sp_user', JSON.stringify(res.data.user));
+          onLogin(res.data.user);
+        } catch (err) {
+          setError(err.response?.data?.message || 'Đăng nhập Google thất bại');
+        }
+      },
+    });
+    window.google.accounts.id.renderButton(googleBtnRef.current, {
+      theme: 'outline',
+      size: 'large',
+      width: '100%',
+      text: 'signin_with',
+    });
+  }, [mode, onLogin]);
 
   const handleSubmit = async (e) => {
     e.preventDefault();
@@ -188,6 +213,33 @@ export default function LoginPage({ onLogin }) {
                 : 'Gửi mã OTP'
               : 'Đăng nhập'}
           </button>
+
+          {mode === 'login' && (
+            <div className="pt-2">
+              <div className="relative flex py-2 items-center">
+                <div className="flex-grow border-t border-slate-200"></div>
+                <span className="flex-shrink mx-3 text-xs text-slate-400">Hoặc</span>
+                <div className="flex-grow border-t border-slate-200"></div>
+              </div>
+              {import.meta.env.VITE_GOOGLE_CLIENT_ID ? (
+                <div ref={googleBtnRef} className="flex justify-center" />
+              ) : (
+                <button
+                  type="button"
+                  onClick={() => setError('Chưa cấu hình VITE_GOOGLE_CLIENT_ID trong Web/client/.env')}
+                  className="w-full flex items-center justify-center gap-2 bg-white hover:bg-slate-50 border border-slate-300 text-slate-700 font-medium py-2.5 rounded-lg transition text-sm"
+                >
+                  <svg className="w-4 h-4" viewBox="0 0 24 24">
+                    <path fill="#4285F4" d="M23.745 12.27c0-.7-.06-1.4-.19-2.07H12v4.51h6.6c-.29 1.52-1.14 2.82-2.4 3.68v3.05h3.88c2.27-2.09 3.665-5.17 3.665-9.17Z" />
+                    <path fill="#34A853" d="M12 24c3.24 0 5.95-1.08 7.93-2.91l-3.88-3.05c-1.08.72-2.45 1.16-4.05 1.16-3.12 0-5.77-2.11-6.72-4.96H1.29v3.14C3.26 21.3 7.31 24 12 24Z" />
+                    <path fill="#FBBC05" d="M5.28 14.24c-.24-.72-.38-1.49-.38-2.24s.14-1.52.38-2.24V6.62H1.29C.47 8.24 0 10.06 0 12s.47 3.76 1.29 5.38l3.99-3.14Z" />
+                    <path fill="#EA4335" d="M12 4.75c1.77 0 3.35.61 4.6 1.8l3.42-3.42C17.95 1.19 15.24 0 12 0 7.31 0 3.26 2.7 1.29 6.62l3.99 3.14c.95-2.85 3.6-4.96 6.72-4.96Z" />
+                  </svg>
+                  Đăng nhập bằng Google
+                </button>
+              )}
+            </div>
+          )}
         </form>
 
         <div className="mt-6 text-center text-sm text-slate-500 space-y-2">

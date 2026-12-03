@@ -1,6 +1,7 @@
 const mqtt = require('mqtt');
 const pool = require('../config/db');
 const { sendAlertEmail } = require('./mailService');
+const { sendZaloAlert } = require('./zaloService');
 
 let mqttClient = null;
 let latestTelemetry = null;
@@ -18,6 +19,7 @@ async function createAlert(io, alertType, severity, message) {
   let emailSent = false;
   if (severity === 'critical' || severity === 'warning') {
     emailSent = await sendAlertEmail(`Cảnh báo: ${alertType}`, message);
+    await sendZaloAlert(`${alertType}: ${message}`);
   }
 
   try {

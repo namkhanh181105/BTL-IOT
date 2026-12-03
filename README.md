@@ -4,16 +4,16 @@ Hệ thống IoT tự động chăm sóc vật nuôi, giám sát môi trường 
 
 ## Tính năng chính
 
-- **Giám sát môi trường realtime**: Nhiệt độ, độ ẩm (DHT22), cường độ ánh sáng (BH1750), mực nước máng uống, nồng độ khí chuồng nuôi (MQ135), phát hiện chuyển động (PIR).
+- **Giám sát môi trường realtime**: Nhiệt độ, độ ẩm (DHT22), cường độ ánh sáng (BH1750), mực nước máng uống, nồng độ khí chuồng nuôi (MQ135), phát hiện chuyển động (PIR ngoài), cân trọng lượng thức ăn (HX711).
 - **Điều khiển 2 chế độ (AUTO / MANUAL)**:
-  - `AUTO`: Tự động bật/tắt quạt thông gió, máy sưởi, máy bơm nước (có bảo vệ chống tràn & timeout), đèn chiếu sáng theo ngưỡng và thời gian trong ngày; hoạt động độc lập ngay cả khi mất mạng.
-  - `MANUAL`: Điều khiển trực tiếp từng thiết bị và góc đóng/mở Servo từ giao diện Web.
-- **Cấu hình WiFi qua AP Mode**: Nhấn giữ nút `BOOT` (`GPIO 0`) 2 giây trên ESP32 để phát WiFi `SmartPoultry-Setup` (`192.168.4.1`) và đổi kết nối WiFi qua giao diện WebServer mà không cần nạp lại code.
+  - `AUTO`: Tự động bật/tắt quạt thông gió, máy sưởi, máy bơm nước (có bảo vệ chống tràn & timeout), đèn chiếu sáng theo ngưỡng và thời gian trong ngày, tự động đóng/mở phễu thức ăn (Servo) theo cân HX711; hoạt động độc lập ngay cả khi mất mạng.
+  - `MANUAL`: Điều khiển trực tiếp từng thiết bị và phễu thức ăn từ giao diện Web (tự động chuyển từ `AUTO` sang `MANUAL` khi thao tác).
+- **Cấu hình WiFi qua AP Mode**: Nhấn giữ nút `BOOT` (`GPIO 0`) 2 giây trên ESP32 để phát AP `SmartPoultry-Setup` (`192.168.4.1`), tự động quét danh sách WiFi (SSID) và nhập mật khẩu qua WebServer mà không cần nạp lại code.
 - **Bảo mật truy cập & lệnh điều khiển**:
-  - Xác thực người dùng bằng JWT, phân quyền 3 cấp (`admin`, `operator`, `viewer`), CRUD tài khoản.
+  - Xác thực người dùng bằng JWT, đăng nhập bằng Google (OAuth2), phân quyền 3 cấp (`admin`, `operator`, `viewer`), CRUD tài khoản, quên mật khẩu (OTP qua Gmail).
   - Kiểm tra `DEVICE_AUTH_TOKEN` trên từng lệnh MQTT để phát hiện can thiệp trái phép (`SECURITY_TAMPER`) và kích hoạt còi/đèn báo động.
   - Lưu trữ toàn bộ dữ liệu cảm biến, cảnh báo và nhật ký tương tác người dùng (`activity_logs`) vào MySQL.
-- **Cảnh báo đa kênh**: Hiển thị cảnh báo tức thời trên Web (Socket.IO) và gửi email tự động qua Gmail (Nodemailer) khi vượt ngưỡng.
+- **Cảnh báo đa kênh**: Hiển thị popup & hộp chuông thông báo trên Web (Socket.IO), gửi email qua Gmail (Nodemailer) và nhắn tin qua Zalo Official Account API (v3.0).
 - **Tối ưu băng thông thấp**: Payload MQTT dạng JSON rút gọn qua HiveMQ Cloud TLS (`8883`).
 
 ## Công nghệ sử dụng
@@ -32,7 +32,8 @@ Hệ thống IoT tự động chăm sóc vật nuôi, giám sát môi trường 
 | Cảm biến chuyển động PIR | `GPIO 13` | Digital IN |
 | Cảm biến mực nước | `GPIO 34` | Analog ADC |
 | Cảm biến khí MQ135 | `GPIO 35` | Analog ADC |
-| Động cơ Servo | `GPIO 18` | PWM |
+| Cân thức ăn HX711 | `GPIO 19` (DT), `GPIO 23` (SCK) | Cân trọng lượng thức ăn |
+| Động cơ Servo (Phễu thức ăn) | `GPIO 18` | PWM |
 | Quạt thông gió | `GPIO 16` | Relay / Driver |
 | Máy bơm nước | `GPIO 17` | Relay / Driver |
 | Đèn chiếu sáng | `GPIO 25` | Relay / Driver |
@@ -45,21 +46,29 @@ Hệ thống IoT tự động chăm sóc vật nuôi, giám sát môi trường 
 Smart_Poultry/
 ├── Firmware/                  # Mã nguồn PlatformIO cho ESP32
 │   ├── include/
+│   │   ├── config.h           # Định nghĩa GPIO, ngưỡng & trạng thái
+│   │   ├── mqtt_handler.h     # Khai báo MQTT TLS
 │   │   ├── root_ca.h          # Chứng chỉ TLS HiveMQ Cloud
-│   │   └── secrets.example.h  # Mẫu cấu hình WiFi/MQTT/Token
+│   │   ├── secrets.example.h  # Mẫu cấu hình WiFi/MQTT/Token
+│   │   ├── sensors_actuators.h
+│   │   └── wifi_manager.h
 │   ├── src/
-│   │   └── main.cpp           # Logic cảm biến, điều khiển, MQTT & AP Mode
+│   │   ├── main.cpp           # Điều phối setup() & loop()
+│   │   ├── mqtt_handler.cpp   # Kết nối HiveMQ Cloud & xử lý lệnh
+│   │   ├── sensors_actuators.cpp # Đọc cảm biến (DHT22, BH1750, HX711...) & AUTO
+│   │   └── wifi_manager.cpp   # WiFi STA/AP Mode & scan SSID
 │   └── platformio.ini
 └── Web/
     ├── server/                # Backend NodeJS + MySQL + MQTT
     │   ├── config/db.js
     │   ├── middleware/auth.js
     │   ├── routes/
-    │   ├── services/
+    │   ├── services/          # mailService.js, mqttService.js, zaloService.js
     │   ├── schema.sql         # Cấu trúc bảng MySQL
     │   ├── .env.example
     │   └── server.js
-    └── client/                # Frontend Vite + ReactJS
+    └── client/                # Frontend Vite + ReactJS (Light Theme)
+        ├── src/components/    # CoopVisual.jsx (mô phỏng chuồng gà)
         ├── src/pages/
         ├── src/services/
         ├── vite.config.js
@@ -68,8 +77,8 @@ Smart_Poultry/
 
 ## Hướng dẫn cài đặt & chạy
 
-### 1. Cơ sở dữ liệu (MySQL)
-Import file `Web/server/schema.sql` vào MySQL để tạo database `smart_poultry` và các bảng dữ liệu.
+### 1. Cơ sở dữ liệu (MySQL Local hoặc Aiven MySQL Cloud)
+- Import file `Web/server/schema.sql` vào MySQL (hoặc Aiven `defaultdb` kèm chứng chỉ `Web/server/config/aiven-ca.pem` và đặt `DB_SSL=true` trong `.env`).
 
 ### 2. Backend (`Web/server`)
 ```bash
