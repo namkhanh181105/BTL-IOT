@@ -136,7 +136,7 @@ export default function DashboardPage({ user }) {
       <div className="grid grid-cols-1 lg:grid-cols-4 gap-5 items-start">
         {/* Left Column: Compact Gauges + Mini Charts + Visual Coop */}
         <div className="lg:col-span-3 space-y-5">
-          <div className="grid grid-cols-2 sm:grid-cols-3 xl:grid-cols-7 gap-3">
+          <div className="grid grid-cols-2 sm:grid-cols-3 md:grid-cols-4 xl:grid-cols-7 gap-3">
             {sensorCards.map((c) => (
               <div key={c.label} className="bg-white border border-slate-200 rounded-xl p-3 shadow-sm flex flex-col justify-between h-[126px]">
                 <div>
