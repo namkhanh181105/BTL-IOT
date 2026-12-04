@@ -4,9 +4,22 @@ const jwt = require('jsonwebtoken');
 const pool = require('../config/db');
 const { authenticate } = require('../middleware/auth');
 const { sendAlertEmail } = require('../services/mailService');
+const { sendTelegramAlert } = require('../services/telegramService');
 
 const router = express.Router();
 const resetOtpStore = new Map(); // email -> { otp, expiresAt }
+const failedLoginMap = new Map(); // ip -> count
+const blockedIps = new Set();
+
+function validatePassword(pw) {
+  if (!pw || pw.length < 10) return 'Mật khẩu phải có tối thiểu 10 ký tự';
+  if (/\s/.test(pw)) return 'Mật khẩu không được chứa dấu cách';
+  if (!/[A-Z]/.test(pw)) return 'Mật khẩu phải có ít nhất 1 chữ in hoa';
+  if (!/[a-z]/.test(pw)) return 'Mật khẩu phải có ít nhất 1 chữ in thường';
+  if (!/[0-9]/.test(pw)) return 'Mật khẩu phải có ít nhất 1 chữ số';
+  if (!/[^A-Za-z0-9]/.test(pw)) return 'Mật khẩu phải có ít nhất 1 ký tự đặc biệt';
+  return null;
+}
 
 async function logActivity(userId, username, action, details, ip) {
   try {
@@ -24,6 +37,8 @@ router.post('/register', async (req, res) => {
   if (!username || !email || !password || !full_name) {
     return res.status(400).json({ message: 'Vui lòng điền đầy đủ thông tin' });
   }
+  const pwErr = validatePassword(password);
+  if (pwErr) return res.status(400).json({ message: pwErr });
   try {
     const [existing] = await pool.query('SELECT id FROM users WHERE username = ? OR email = ?', [username, email]);
     if (existing.length > 0) {
@@ -46,6 +61,10 @@ router.post('/register', async (req, res) => {
 });
 
 router.post('/login', async (req, res) => {
+  const ip = req.ip || req.connection?.remoteAddress || 'unknown';
+  if (blockedIps.has(ip)) {
+    return res.status(403).json({ message: 'Thiết bị của bạn đã bị chặn do nhập sai mật khẩu quá 5 lần!' });
+  }
   const { username, password } = req.body;
   if (!username || !password) {
     return res.status(400).json({ message: 'Thiếu tên đăng nhập hoặc mật khẩu' });
@@ -61,9 +80,35 @@ router.post('/login', async (req, res) => {
     }
     const match = await bcrypt.compare(password, user.password_hash);
     if (!match) {
-      await logActivity(user.id, user.username, 'LOGIN_FAILED', 'Wrong password', req.ip);
-      return res.status(401).json({ message: 'Sai tên đăng nhập hoặc mật khẩu' });
+      const fails = (failedLoginMap.get(ip) || 0) + 1;
+      failedLoginMap.set(ip, fails);
+      await logActivity(user.id, user.username, 'LOGIN_FAILED', `Wrong password (${fails}/5)`, ip);
+
+      if (fails >= 5) {
+        blockedIps.add(ip);
+        const alertMsg = `Cảnh báo bảo mật: Phát hiện nhập sai mật khẩu 5 lần liên tiếp cho tài khoản "${username}" từ IP ${ip}. Thiết bị đã bị chặn!`;
+        const [aRes] = await pool.query(
+          'INSERT INTO alerts (alert_type, severity, message, email_sent) VALUES (?, ?, ?, ?)',
+          ['LOGIN_BRUTE_FORCE', 'critical', alertMsg, 1]
+        );
+        const io = req.app.get('io');
+        if (io) {
+          io.emit('alert', {
+            id: aRes.insertId,
+            alert_type: 'LOGIN_BRUTE_FORCE',
+            severity: 'critical',
+            message: alertMsg,
+            created_at: new Date(),
+          });
+        }
+        await sendTelegramAlert(alertMsg);
+        return res.status(403).json({ message: 'Bạn đã nhập sai quá 5 lần! Thiết bị đã bị chặn và cảnh báo đã được gửi.' });
+      }
+
+      return res.status(401).json({ message: `Sai tên đăng nhập hoặc mật khẩu (còn ${5 - fails} lần thử)` });
     }
+
+    failedLoginMap.delete(ip);
 
     const token = jwt.sign(
       { id: user.id, username: user.username, role: user.role, full_name: user.full_name },
@@ -125,6 +170,8 @@ router.post('/reset-password', async (req, res) => {
   if (!email || !otp || !new_password) {
     return res.status(400).json({ message: 'Vui lòng nhập đầy đủ email, OTP và mật khẩu mới' });
   }
+  const pwErr = validatePassword(new_password);
+  if (pwErr) return res.status(400).json({ message: pwErr });
   const record = resetOtpStore.get(email);
   if (!record || record.otp !== String(otp).trim() || Date.now() > record.expiresAt) {
     return res.status(400).json({ message: 'Mã OTP không hợp lệ hoặc đã hết hạn' });

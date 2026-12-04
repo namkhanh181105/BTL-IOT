@@ -20,6 +20,7 @@ const io = new Server(server, {
     methods: ['GET', 'POST', 'PUT', 'DELETE'],
   },
 });
+app.set('io', io);
 
 app.use(helmet());
 app.use(cors({ origin: process.env.CLIENT_URL || '*' }));

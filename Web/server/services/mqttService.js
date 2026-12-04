@@ -1,7 +1,6 @@
 const mqtt = require('mqtt');
 const pool = require('../config/db');
-const { sendAlertEmail } = require('./mailService');
-const { sendZaloAlert } = require('./zaloService');
+const { sendTelegramAlert } = require('./telegramService');
 
 let mqttClient = null;
 let latestTelemetry = null;
@@ -16,23 +15,21 @@ async function createAlert(io, alertType, severity, message) {
   }
   lastAlertTime[alertType] = now;
 
-  let emailSent = false;
   if (severity === 'critical' || severity === 'warning') {
-    emailSent = await sendAlertEmail(`Cảnh báo: ${alertType}`, message);
-    await sendZaloAlert(`${alertType}: ${message}`);
+    await sendTelegramAlert(`${alertType}: ${message}`);
   }
 
   try {
     const [res] = await pool.query(
       'INSERT INTO alerts (alert_type, severity, message, email_sent) VALUES (?, ?, ?, ?)',
-      [alertType, severity, message, emailSent ? 1 : 0]
+      [alertType, severity, message, 0]
     );
     io.emit('alert', {
       id: res.insertId,
       alert_type: alertType,
       severity,
       message,
-      email_sent: emailSent,
+      email_sent: false,
       created_at: new Date(),
     });
   } catch (err) {
@@ -121,6 +118,9 @@ function initMQTT(io) {
           if (data.w <= th.water_low) {
             await createAlert(io, 'LOW_WATER', 'warning', `Mực nước máng uống thấp: ${data.w}% (Ngưỡng: ${th.water_low}%)`);
           }
+          if (data.pir === 1) {
+            await createAlert(io, 'MOTION_DETECTED', 'warning', 'Phát hiện chuyển động (PIR) bên ngoài chuồng gà!');
+          }
         }
       }
     } catch (err) {
@@ -139,6 +139,7 @@ function publishCommand(commandObj) {
   }
   const payload = JSON.stringify({
     ...commandObj,
+    cmd_id: Date.now(),
     token: process.env.DEVICE_AUTH_TOKEN || 'sp_device_secret_2026',
   });
   mqttClient.publish('smartpoultry/command', payload, { qos: 1 });

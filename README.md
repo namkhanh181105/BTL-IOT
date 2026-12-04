@@ -10,10 +10,10 @@ Hệ thống IoT tự động chăm sóc vật nuôi, giám sát môi trường 
   - `MANUAL`: Điều khiển trực tiếp từng thiết bị và phễu thức ăn từ giao diện Web (tự động chuyển từ `AUTO` sang `MANUAL` khi thao tác).
 - **Cấu hình WiFi qua AP Mode**: Nhấn giữ nút `BOOT` (`GPIO 0`) 2 giây trên ESP32 để phát AP `SmartPoultry-Setup` (`192.168.4.1`), tự động quét danh sách WiFi (SSID) và nhập mật khẩu qua WebServer mà không cần nạp lại code.
 - **Bảo mật truy cập & lệnh điều khiển**:
-  - Xác thực người dùng bằng JWT, đăng nhập bằng Google (OAuth2), phân quyền 3 cấp (`admin`, `operator`, `viewer`), CRUD tài khoản, quên mật khẩu (OTP qua Gmail).
-  - Kiểm tra `DEVICE_AUTH_TOKEN` trên từng lệnh MQTT để phát hiện can thiệp trái phép (`SECURITY_TAMPER`) và kích hoạt còi/đèn báo động.
+  - Xác thực người dùng bằng JWT, phân quyền 3 cấp (`admin`, `operator`, `viewer`), CRUD tài khoản, quên mật khẩu (OTP qua Email), quy tắc mật khẩu mạnh (≥ 10 ký tự, hoa/thường/số/ký tự đặc biệt, không dấu cách) và khóa thiết bị khi nhập sai quá 5 lần.
+  - Kiểm tra `DEVICE_AUTH_TOKEN` và `cmd_id` (chống tấn công phát lại Anti-Replay) trên từng lệnh MQTT để phát hiện can thiệp trái phép (`SECURITY_TAMPER`) và kích hoạt còi/đèn báo động.
   - Lưu trữ toàn bộ dữ liệu cảm biến, cảnh báo và nhật ký tương tác người dùng (`activity_logs`) vào MySQL.
-- **Cảnh báo đa kênh**: Hiển thị popup & hộp chuông thông báo trên Web (Socket.IO), gửi email qua Gmail (Nodemailer) và nhắn tin qua Zalo Official Account API (v3.0).
+- **Cảnh báo đa kênh**: Hiển thị popup & hộp chuông thông báo trên Web (Socket.IO) và gửi tin nhắn tức thời qua **Telegram Bot API** khi vượt ngưỡng, phát hiện chuyển động PIR, nhập sai mật khẩu quá 5 lần hoặc can thiệp trái phép.
 - **Tối ưu băng thông thấp**: Payload MQTT dạng JSON rút gọn qua HiveMQ Cloud TLS (`8883`).
 
 ## Công nghệ sử dụng

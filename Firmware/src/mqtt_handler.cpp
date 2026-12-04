@@ -15,6 +15,7 @@
 
 static WiFiClientSecure netClient;
 static PubSubClient mqtt(netClient);
+static uint64_t lastCmdId = 0;
 
 void publishAck(const char* status, const char* msg) {
   if (!mqtt.connected()) return;
@@ -42,6 +43,18 @@ static void mqttCallback(char* topic, byte* payload, unsigned int length) {
     applyOutputs();
     publishAck("unauthorized", "Invalid device auth token! Tampering detected.");
     return;
+  }
+
+  // Chống tấn công phát lại (Anti-replay) nếu bản tin có cmd_id
+  if (doc.containsKey("cmd_id")) {
+    uint64_t cmdId = doc["cmd_id"].as<uint64_t>();
+    if (cmdId <= lastCmdId) {
+      sysState.securityAlarm = true;
+      applyOutputs();
+      publishAck("unauthorized", "Replay attack detected (stale cmd_id)!");
+      return;
+    }
+    lastCmdId = cmdId;
   }
 
   sysState.securityAlarm = false;
