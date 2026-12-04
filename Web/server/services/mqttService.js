@@ -5,6 +5,7 @@ const { sendTelegramAlert } = require('./telegramService');
 let mqttClient = null;
 let latestTelemetry = null;
 let lastAlertTime = {};
+let prevServoState = 0;
 
 const ALERT_COOLDOWN_MS = 60000; // Tránh spam email liên tục (1 phút/loại cảnh báo)
 
@@ -15,7 +16,7 @@ async function createAlert(io, alertType, severity, message) {
   }
   lastAlertTime[alertType] = now;
 
-  if (severity === 'critical' || severity === 'warning') {
+  if (severity === 'critical' || severity === 'warning' || alertType === 'FEEDING_ACTIVE') {
     await sendTelegramAlert(`${alertType}: ${message}`);
   }
 
@@ -121,6 +122,14 @@ function initMQTT(io) {
           if (data.pir === 1) {
             await createAlert(io, 'MOTION_DETECTED', 'warning', 'Phát hiện chuyển động (PIR) bên ngoài chuồng gà!');
           }
+          if (data.servo === 1 && prevServoState === 0) {
+            if ((data.feed ?? 0) <= 0) {
+              await createAlert(io, 'FEEDER_EMPTY', 'warning', 'Phễu đang hết thức ăn!');
+            } else {
+              await createAlert(io, 'FEEDING_ACTIVE', 'info', 'Hệ thống đang mở phễu cho gà ăn!');
+            }
+          }
+          prevServoState = data.servo ? 1 : 0;
         }
       }
     } catch (err) {

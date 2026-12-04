@@ -49,7 +49,7 @@ struct Thresholds {
   int waterHardStop = 90;
   int dayStartH = 6;
   int dayEndH = 18;
-  float feedMinG = 50.0f;
+  float feedMinG = 300.0f;
   float feedFullG = 200.0f;
   int feedHour1 = 7;
   int feedHour2 = 12;

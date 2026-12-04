@@ -58,12 +58,22 @@ export default function AlertsPage({ user }) {
 
   const loadData = async () => {
     try {
-      const [thRes, alRes] = await Promise.all([
+      const [thRes, alRes, telRes] = await Promise.all([
         api.get('/poultry/thresholds'),
         api.get('/poultry/alerts'),
+        api.get('/poultry/telemetry?limit=1'),
       ]);
       if (thRes.data) setThresholds(thRes.data);
       setAlerts(alRes.data || []);
+      const latest = telRes.data?.latest;
+      if (latest && latest.fh1 !== undefined) {
+        setFeedSchedule({
+          feed_h1: latest.fh1,
+          feed_h2: latest.fh2,
+          feed_h3: latest.fh3,
+          feed_dur: latest.fdur ?? 10,
+        });
+      }
     } catch (err) {}
   };
 
