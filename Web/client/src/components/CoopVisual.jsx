@@ -6,7 +6,14 @@ export default function CoopVisual({ telemetry }) {
   useEffect(() => {
     const updateCountdown = () => {
       const now = new Date();
-      const hours = [7, 12, 17];
+      const hours = [
+        telemetry.fh1 ?? 7,
+        telemetry.fh2 ?? 12,
+        telemetry.fh3 ?? 17,
+      ]
+        .map((h) => Number(h))
+        .filter((h) => !Number.isNaN(h) && h >= 0 && h <= 23)
+        .sort((a, b) => a - b);
       let nextTarget = null;
       for (const h of hours) {
         const candidate = new Date(now);
@@ -16,11 +23,12 @@ export default function CoopVisual({ telemetry }) {
           break;
         }
       }
-      if (!nextTarget) {
+      if (!nextTarget && hours.length > 0) {
         nextTarget = new Date(now);
         nextTarget.setDate(nextTarget.getDate() + 1);
         nextTarget.setHours(hours[0], 0, 0, 0);
       }
+      if (!nextTarget) return;
       const diffSec = Math.max(0, Math.floor((nextTarget - now) / 1000));
       const hh = String(Math.floor(diffSec / 3600)).padStart(2, '0');
       const mm = String(Math.floor((diffSec % 3600) / 60)).padStart(2, '0');
@@ -30,7 +38,7 @@ export default function CoopVisual({ telemetry }) {
     updateCountdown();
     const timer = setInterval(updateCountdown, 1000);
     return () => clearInterval(timer);
-  }, []);
+  }, [telemetry.fh1, telemetry.fh2, telemetry.fh3]);
   const {
     w = 0,
     pir = 0,

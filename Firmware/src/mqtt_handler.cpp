@@ -6,6 +6,7 @@
 #include <WiFiClientSecure.h>
 #include <PubSubClient.h>
 #include <ArduinoJson.h>
+#include <Preferences.h>
 
 #if __has_include("secrets.h")
   #include "secrets.h"
@@ -89,12 +90,30 @@ static void mqttCallback(char* topic, byte* payload, unsigned int length) {
   if (doc.containsKey("feed_h3")) thresholds.feedHour3 = doc["feed_h3"];
   if (doc.containsKey("feed_dur")) thresholds.feedDurationSec = doc["feed_dur"];
 
+  if (doc.containsKey("feed_h1") || doc.containsKey("feed_h2") || doc.containsKey("feed_h3") || doc.containsKey("feed_dur")) {
+    Preferences p;
+    p.begin("poultry", false);
+    p.putInt("fh1", thresholds.feedHour1);
+    p.putInt("fh2", thresholds.feedHour2);
+    p.putInt("fh3", thresholds.feedHour3);
+    p.putInt("fdur", thresholds.feedDurationSec);
+    p.end();
+  }
+
   applyOutputs();
   publishAck("ok", "Command applied");
   publishTelemetry();
 }
 
 void initMQTT() {
+  Preferences p;
+  p.begin("poultry", true);
+  thresholds.feedHour1 = p.getInt("fh1", thresholds.feedHour1);
+  thresholds.feedHour2 = p.getInt("fh2", thresholds.feedHour2);
+  thresholds.feedHour3 = p.getInt("fh3", thresholds.feedHour3);
+  thresholds.feedDurationSec = p.getInt("fdur", thresholds.feedDurationSec);
+  p.end();
+
   netClient.setInsecure();
   mqtt.setServer(MQTT_BROKER, MQTT_PORT);
   mqtt.setCallback(mqttCallback);
@@ -135,6 +154,10 @@ void publishTelemetry() {
   doc["air"] = sysState.airRaw;
   doc["pir"] = sysState.motionDetected ? 1 : 0;
   doc["feed"] = roundf(sysState.feedWeightG * 10) / 10.0f;
+  doc["fh1"] = thresholds.feedHour1;
+  doc["fh2"] = thresholds.feedHour2;
+  doc["fh3"] = thresholds.feedHour3;
+  doc["fdur"] = thresholds.feedDurationSec;
   doc["mode"] = (sysState.mode == Mode::AUTO) ? "AUTO" : "MANUAL";
   doc["fan"] = sysState.fanState ? 1 : 0;
   doc["heat"] = sysState.heaterState ? 1 : 0;
